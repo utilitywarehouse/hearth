@@ -41,6 +41,19 @@ export const createIo = ({ token, repository }) => {
     install: ({ repoDir, packageManager }) => sh(packageManager, ['install'], repoDir),
 
     github: {
+      /** @returns {Promise<{ number: number, body: string } | null>} */
+      findOpenPullRequest: async ({ branch }) => {
+        const owner = repository.split('/')[0];
+        const [pr] = await github(`/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`);
+        return pr ? { number: pr.number, body: pr.body ?? '' } : null;
+      },
+
+      updatePullRequest: ({ number, title, body }) =>
+        github(`/pulls/${number}`, { method: 'PATCH', body: JSON.stringify({ title, body }) }),
+
+      comment: ({ number, body }) =>
+        github(`/issues/${number}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
+
       // The checkout step persists the token, so `origin` pushes with it.
       pushBranch: async ({ repoDir, branch, message }) => {
         const git = (...args) => sh('git', args, repoDir);

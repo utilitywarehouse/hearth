@@ -19,17 +19,29 @@ const fixtureRepo = async () => {
   return dir;
 };
 
-const fakeIo = (latest = LATEST) => {
+const fakeIo = (latest = LATEST, { openPullRequest = null } = {}) => {
   const calls = [];
   return {
     calls,
     latestVersion: async name => latest[name],
     install: async args => calls.push(['install', args]),
     github: {
+      findOpenPullRequest: async ({ branch }) =>
+        branch === 'hearth-bump' ? openPullRequest : null,
       pushBranch: async args => calls.push(['pushBranch', args]),
       createPullRequest: async args => calls.push(['createPullRequest', args]),
+      updatePullRequest: async args => calls.push(['updatePullRequest', args]),
+      comment: async args => calls.push(['comment', args]),
     },
   };
+};
+
+// Runs once with no bump PR open and returns the body the action wrote, as
+// the open PR would carry it at the next run.
+const firstRunBody = async latest => {
+  const io = fakeIo(latest);
+  await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+  return io.calls.find(([name]) => name === 'createPullRequest')[1].body;
 };
 
 const readJson = async (dir, path) => JSON.parse(await readFile(join(dir, path), 'utf8'));
@@ -81,6 +93,48 @@ describe('run', () => {
 
     assert.deepEqual(io.calls, []);
     assert.equal(await readFile(join(repoDir, 'package.json'), 'utf8'), before);
+  });
+
+  describe('when the bump PR is still open', () => {
+    it('force-pushes, rewrites it and comments on each package whose target moved', async () => {
+      const body = await firstRunBody({ ...LATEST, '@utilitywarehouse/hearth-react': '0.6.0' });
+      const io = fakeIo(LATEST, { openPullRequest: { number: 42, body } });
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+
+      assert.deepEqual(
+        io.calls.map(([name]) => name),
+        ['install', 'pushBranch', 'updatePullRequest', 'comment']
+      );
+      const [, update] = io.calls[2];
+      assert.equal(update.number, 42);
+      assert.equal(update.title, 'Bump 3 Hearth packages');
+      assert.ok(update.body.includes('0.7.0'));
+      const [, comment] = io.calls[3];
+      assert.equal(comment.number, 42);
+      assert.match(comment.body, /`@utilitywarehouse\/hearth-react` 0\.6\.0 → 0\.7\.0/);
+      assert.doesNotMatch(comment.body, /hearth-tokens|hearth-react-native/);
+    });
+
+    it('posts no comment when no target moved', async () => {
+      const body = await firstRunBody(LATEST);
+      const io = fakeIo(LATEST, { openPullRequest: { number: 42, body } });
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+
+      assert.deepEqual(
+        io.calls.map(([name]) => name),
+        ['install', 'pushBranch', 'updatePullRequest']
+      );
+    });
+  });
+
+  it('opens a fresh bump PR when none is open, as after one was closed unmerged', async () => {
+    const io = fakeIo(LATEST, { openPullRequest: null });
+    await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+
+    assert.deepEqual(
+      io.calls.map(([name]) => name),
+      ['install', 'pushBranch', 'createPullRequest']
+    );
   });
 
   for (const [lockfile, packageManager] of [

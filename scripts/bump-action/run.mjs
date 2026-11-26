@@ -57,11 +57,35 @@ export const run = async ({ repoDir, io }) => {
   await io.install({ repoDir, packageManager: await detectPackageManager(repoDir) });
 
   const title = `Bump ${bumped.size} Hearth package${bumped.size === 1 ? '' : 's'}`;
+  const targets = Object.fromEntries([...bumped].map(name => [name, latest[name]]));
+  const open = await io.github.findOpenPullRequest({ branch: BRANCH });
   await io.github.pushBranch({ repoDir, branch: BRANCH, message: title });
   // Placeholder body: the summary table and changelogs come later (UWDS-5396).
-  const body = [...bumped].map(name => `- \`${name}\` → ${latest[name]}`).join('\n');
-  await io.github.createPullRequest({ branch: BRANCH, title, body });
+  const body =
+    [...bumped].map(name => `- \`${name}\` → ${latest[name]}`).join('\n') +
+    '\n\n' +
+    writeTargets(targets);
+  if (!open) return io.github.createPullRequest({ branch: BRANCH, title, body });
+
+  await io.github.updatePullRequest({ number: open.number, title, body });
+  const previous = readTargets(open.body);
+  const moved = Object.entries(targets).filter(([name, v]) => previous[name] !== v);
+  if (moved.length === 0) return;
+  await io.github.comment({
+    number: open.number,
+    body: [
+      'Targets moved since the last update:',
+      '',
+      ...moved.map(([name, v]) => `- \`${name}\` ${previous[name] ?? 'none'} → ${v}`),
+    ].join('\n'),
+  });
 };
+
+// The bump PR body carries its targets in a hidden comment, so the next run
+// can tell what moved without keeping state elsewhere.
+const TARGETS = /<!-- hearth-bump-targets (.*?) -->/;
+const writeTargets = targets => `<!-- hearth-bump-targets ${JSON.stringify(targets)} -->`;
+const readTargets = body => JSON.parse(TARGETS.exec(body ?? '')?.[1] ?? '{}');
 
 /** The fixed branch that identifies a consumer repo's bump PR. */
 export const BRANCH = 'hearth-bump';
