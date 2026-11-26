@@ -1,0 +1,67 @@
+name: '⬆️ Hearth bump action'
+
+# Reusable workflow run by consumer repos' caller workflows (ADRs 0003-0006).
+# Bumps every @utilitywarehouse/hearth-* dependency to latest, updates the
+# lockfile and opens a bump PR. The script comes from hearth@main, so fixes
+# reach every consumer without a change to its caller workflow.
+#
+# Caller workflow:
+#   on:
+#     schedule:
+#       - cron: '0 7 1,15 * *'
+#     workflow_dispatch:
+#   jobs:
+#     bump:
+#       uses: utilitywarehouse/hearth/.github/workflows/bump-action.yml@main
+#       secrets:
+#         token: ${{ secrets.<APP_OR_PAT_TOKEN> }}
+
+on:
+  workflow_call:
+    secrets:
+      token:
+        description: >-
+          GitHub App token or machine-user PAT with contents and pull-requests
+          write on the consumer repo. Not GITHUB_TOKEN: PRs it opens run no CI (ADR 0006).
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    name: Bump Hearth packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
+        with:
+          egress-policy: audit
+
+      # Checked out with the token so the script's push uses it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: consumer
+          token: ${{ secrets.token }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: utilitywarehouse/hearth
+          ref: main
+          path: hearth
+          sparse-checkout: scripts/bump-action
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.x'
+
+      # Provides yarn and pnpm at the versions in the consumer's packageManager field.
+      - run: corepack enable
+
+      - name: Bump Hearth packages and open a bump PR
+        run: node hearth/scripts/bump-action/index.mjs
+        env:
+          REPO_DIR: consumer
+          TOKEN: ${{ secrets.token }}
