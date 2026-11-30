@@ -63,7 +63,7 @@ const fetchJson = async (url, init = {}) => {
 
 /**
  * @param {object} opts
- * @param {string} opts.token GitHub App token or PAT for the consumer repo (ADR 0006).
+ * @param {string} opts.token Machine-user PAT for the consumer repo (ADR 0007).
  * @param {string} opts.repository `owner/name` of the consumer repo.
  */
 export const createIo = ({ token, repository }) => {

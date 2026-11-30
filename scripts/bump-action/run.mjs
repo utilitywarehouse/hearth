@@ -1,7 +1,7 @@
 import { glob, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { prBody } from './body.mjs';
-import { installedVersions } from './lockfile.mjs';
+import { plural, prBody } from './body.mjs';
+import { installedVersions, LOCKFILES } from './lockfile.mjs';
 
 const HEARTH = /^@utilitywarehouse\/hearth-/;
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies'];
@@ -64,7 +64,7 @@ const findPackageJsons = async repoDir => {
  *
  * @param {object} opts
  * @param {string} opts.repoDir Consumer repo checkout.
- * @param {{ token: string, ignore?: string[], reviewers?: string[] }} opts.inputs
+ * @param {{ ignore?: string[], reviewers?: string[] }} opts.inputs
  *   Reusable workflow inputs.
  * @param {object} opts.io Side effects: see io.mjs for the real implementation.
  */
@@ -125,8 +125,7 @@ export const run = async ({ repoDir, inputs, io }) => {
     manifest.json[field][name] = prefix + latest[name];
     changed.add(manifest);
   }
-  for (const { path, json } of changed)
-    await writeFile(path, JSON.stringify(json, null, 2) + '\n');
+  for (const { path, json } of changed) await writeFile(path, JSON.stringify(json, null, 2) + '\n');
 
   // Every read that can fail transiently happens before the first GitHub write.
   const changes = await Promise.all(
@@ -155,8 +154,7 @@ export const run = async ({ repoDir, inputs, io }) => {
   // Breaking changes or a failed install need a human before merge.
   const draft = breaking || !install.ok;
   const title =
-    `Bump ${bumped.size} Hearth package${bumped.size === 1 ? '' : 's'}` +
-    (breaking ? ' (breaking changes)' : '');
+    `Bump ${plural(bumped.size, 'Hearth package')}` + (breaking ? ' (breaking changes)' : '');
   const targets = Object.fromEntries([...bumped.keys()].map(name => [name, latest[name]]));
   let body = prBody(changes);
   if (!install.ok) body += `\n\n## Install failed\n\n\`\`\`\n${install.output}\n\`\`\``;
@@ -219,11 +217,9 @@ const readTargets = body => JSON.parse(TARGETS.exec(body ?? '')?.[1] ?? '{}');
 /** The fixed branch that identifies a consumer repo's bump PR. */
 export const BRANCH = 'hearth-bump';
 
-const LOCKFILES = { 'yarn.lock': 'yarn', 'pnpm-lock.yaml': 'pnpm', 'package-lock.json': 'npm' };
-
 const detectPackageManager = async repoDir => {
   const files = await readdir(repoDir);
-  const lockfile = Object.keys(LOCKFILES).find(f => files.includes(f));
-  if (!lockfile) throw new Error(`No yarn, pnpm or npm lockfile in ${repoDir}`);
-  return LOCKFILES[lockfile];
+  const found = Object.keys(LOCKFILES).find(pm => files.includes(LOCKFILES[pm]));
+  if (!found) throw new Error(`No yarn, pnpm or npm lockfile in ${repoDir}`);
+  return found;
 };

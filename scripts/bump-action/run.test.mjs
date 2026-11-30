@@ -69,21 +69,21 @@ const fakeIo = (latest = LATEST, { openPullRequest = null } = {}) => {
 // the open PR would carry it at the next run.
 const firstRunBody = async latest => {
   const io = fakeIo(latest);
-  await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+  await run({ repoDir: await fixtureRepo(), inputs: {}, io });
   return io.calls.find(([name]) => name === 'createPullRequest')[1].body;
 };
 
 const readJson = async (dir, path) => JSON.parse(await readFile(join(dir, path), 'utf8'));
 
 const openPr = async (repoDir, io = fakeIo()) => {
-  await run({ repoDir, inputs: { token: 't' }, io });
+  await run({ repoDir, inputs: {}, io });
   return io.calls.find(([name]) => name === 'createPullRequest')[1];
 };
 
 describe('run', () => {
   it('bumps every Hearth dependency to latest, keeping its range style', async () => {
     const repoDir = await fixtureRepo();
-    await run({ repoDir, inputs: { token: 't' }, io: fakeIo() });
+    await run({ repoDir, inputs: {}, io: fakeIo() });
 
     const root = await readJson(repoDir, 'package.json');
     assert.deepEqual(root.dependencies, {
@@ -120,7 +120,7 @@ describe('run', () => {
           await setWorkspaces(repoDir, undefined);
           await writeFile(
             join(repoDir, 'pnpm-workspace.yaml'),
-            "# workspace\npackages:\n  - 'packages/*'\n  - \"!**/test/**\"\n\ncatalog:\n  react: ^19.0.0\n"
+            '# workspace\npackages:\n  - \'packages/*\'\n  - "!**/test/**"\n\ncatalog:\n  react: ^19.0.0\n'
           );
         },
       ],
@@ -142,7 +142,7 @@ describe('run', () => {
   it('pushes the bump branch after install and opens a bump PR from it', async () => {
     const repoDir = await fixtureRepo();
     const io = fakeIo();
-    await run({ repoDir, inputs: { token: 't' }, io });
+    await run({ repoDir, inputs: {}, io });
 
     assert.deepEqual(
       io.calls.map(([name]) => name),
@@ -182,7 +182,10 @@ describe('run', () => {
       args.name === name ? { ...CHANGES[name], to: '0.9.6-rc.1' } : CHANGES[args.name];
     const { body } = await openPr(await fixtureRepo(), io);
 
-    assert.match(body, /\| `@utilitywarehouse\/hearth-react-native` \| 0\.9\.2 → 0\.9\.6-rc\.1 \| 4 patches \|/);
+    assert.match(
+      body,
+      /\| `@utilitywarehouse\/hearth-react-native` \| 0\.9\.2 → 0\.9\.6-rc\.1 \| 4 patches \|/
+    );
   });
 
   it('opens no PR and installs nothing when every Hearth dependency is at latest', async () => {
@@ -193,7 +196,7 @@ describe('run', () => {
       '@utilitywarehouse/hearth-react-native': '0.9.2',
       '@utilitywarehouse/hearth-tokens': '0.3.1',
     });
-    await run({ repoDir, inputs: { token: 't' }, io });
+    await run({ repoDir, inputs: {}, io });
 
     assert.deepEqual(io.calls, []);
     assert.equal(await readFile(join(repoDir, 'package.json'), 'utf8'), before);
@@ -234,7 +237,7 @@ describe('run', () => {
   ]) {
     it(`reads changes from the version the ${packageManager} lockfile resolves to latest`, async () => {
       const io = fakeIo();
-      await run({ repoDir: await withLockfile(lockfile, fixture), inputs: { token: 't' }, io });
+      await run({ repoDir: await withLockfile(lockfile, fixture), inputs: {}, io });
 
       assert.deepEqual(io.changesCalls, [
         { name: '@utilitywarehouse/hearth-react', from: '0.5.2', to: '0.7.0' },
@@ -248,7 +251,7 @@ describe('run', () => {
     const repoDir = await fixtureRepo();
     await writeFile(join(repoDir, 'yarn.lock'), '# yarn lockfile v1\n');
     const io = fakeIo();
-    await run({ repoDir, inputs: { token: 't' }, io });
+    await run({ repoDir, inputs: {}, io });
 
     assert.deepEqual(
       io.changesCalls.map(({ from }) => from),
@@ -288,7 +291,7 @@ describe('run', () => {
     const repoDir = await fixtureRepo();
     const io = fakeIo();
     io.install = async () => ({ ok: false, output: 'ERESOLVE could not resolve peer react@^20' });
-    await run({ repoDir, inputs: { token: 't' }, io });
+    await run({ repoDir, inputs: {}, io });
 
     const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
     assert.equal(pr.draft, true);
@@ -301,7 +304,7 @@ describe('run', () => {
       throw new Error('spawn yarn ENOENT');
     };
 
-    await assert.rejects(run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io }), {
+    await assert.rejects(run({ repoDir: await fixtureRepo(), inputs: {}, io }), {
       message: /Installing with yarn failed: spawn yarn ENOENT/,
     });
     assert.ok(!io.calls.some(([name]) => name === 'pushBranch' || name === 'createPullRequest'));
@@ -315,7 +318,7 @@ describe('run', () => {
       return LATEST[name];
     };
 
-    await assert.rejects(run({ repoDir, inputs: { token: 't' }, io }), {
+    await assert.rejects(run({ repoDir, inputs: {}, io }), {
       message: /latest version of @utilitywarehouse\/hearth-tokens.*ECONNRESET/,
     });
     assert.deepEqual(io.calls, []);
@@ -328,7 +331,7 @@ describe('run', () => {
       throw new Error('npx exited 3');
     };
 
-    await assert.rejects(run({ repoDir, inputs: { token: 't' }, io }), {
+    await assert.rejects(run({ repoDir, inputs: {}, io }), {
       message: /hearth changes for @utilitywarehouse\/hearth-react.*exited 3/,
     });
     assert.deepEqual(io.calls, []);
@@ -341,7 +344,7 @@ describe('run', () => {
       throw new Error('GET /repos/o/r failed: 502');
     };
 
-    await assert.rejects(run({ repoDir, inputs: { token: 't' }, io }), {
+    await assert.rejects(run({ repoDir, inputs: {}, io }), {
       message: /default branch.*502/,
     });
     assert.deepEqual(
@@ -354,7 +357,7 @@ describe('run', () => {
     const repoDir = await fixtureRepo();
     const io = fakeIo();
     io.github.defaultBranch = async () => 'trunk';
-    await run({ repoDir, inputs: { token: 't' }, io });
+    await run({ repoDir, inputs: {}, io });
 
     const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
     assert.equal(pr.base, 'trunk');
@@ -364,7 +367,7 @@ describe('run', () => {
     it('force-pushes, rewrites it and comments on each package whose target moved', async () => {
       const body = await firstRunBody({ ...LATEST, '@utilitywarehouse/hearth-react': '0.6.0' });
       const io = fakeIo(LATEST, { openPullRequest: { number: 42, body } });
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: {}, io });
 
       assert.deepEqual(
         io.calls.map(([name]) => name),
@@ -383,7 +386,7 @@ describe('run', () => {
     it('posts no comment when no target moved', async () => {
       const body = await firstRunBody(LATEST);
       const io = fakeIo(LATEST, { openPullRequest: { number: 42, body } });
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: {}, io });
 
       assert.deepEqual(
         io.calls.map(([name]) => name),
@@ -394,7 +397,7 @@ describe('run', () => {
 
   it('opens a fresh bump PR when none is open, as after one was closed unmerged', async () => {
     const io = fakeIo(LATEST, { openPullRequest: null });
-    await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+    await run({ repoDir: await fixtureRepo(), inputs: {}, io });
 
     assert.deepEqual(
       io.calls.map(([name]) => name),
@@ -408,7 +411,7 @@ describe('run', () => {
       const io = fakeIo();
       await run({
         repoDir,
-        inputs: { token: 't', ignore: ['tokens', '@utilitywarehouse/hearth-react-native'] },
+        inputs: { ignore: ['tokens', '@utilitywarehouse/hearth-react-native'] },
         io,
       });
 
@@ -427,7 +430,7 @@ describe('run', () => {
       const io = fakeIo();
       await run({
         repoDir: await fixtureRepo(),
-        inputs: { token: 't', ignore: ['react', 'react-native', 'tokens'] },
+        inputs: { ignore: ['react', 'react-native', 'tokens'] },
         io,
       });
 
@@ -440,7 +443,7 @@ describe('run', () => {
 
     it('requests them on a new bump PR', async () => {
       const io = fakeIo();
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', reviewers }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: { reviewers }, io });
 
       assert.deepEqual(io.calls.at(-1), ['requestReviewers', { number: 7, reviewers }]);
     });
@@ -448,7 +451,7 @@ describe('run', () => {
     it('requests them again when updating the open bump PR', async () => {
       const body = await firstRunBody(LATEST);
       const io = fakeIo(LATEST, { openPullRequest: { number: 42, body } });
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', reviewers }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: { reviewers }, io });
 
       assert.deepEqual(io.calls.at(-1), ['requestReviewers', { number: 42, reviewers }]);
     });
@@ -467,7 +470,7 @@ describe('run', () => {
 
     it('requests nobody without the input', async () => {
       const io = fakeIo();
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: {}, io });
 
       assert.ok(!io.calls.some(([name]) => name === 'requestReviewers'));
     });
@@ -484,7 +487,7 @@ describe('run', () => {
 
     it('turns it into a draft when the gap now has a breaking change', async () => {
       const io = fakeIo(LATEST, { openPullRequest: await openReady() });
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: {}, io });
 
       assert.deepEqual(drafted(io), [['convertToDraft', { nodeId: 'PR_kwDOA' }]]);
     });
@@ -492,21 +495,21 @@ describe('run', () => {
     it('turns it into a draft when install now fails', async () => {
       const io = fakeIo(LATEST, { openPullRequest: await openReady() });
       io.install = async () => ({ ok: false, output: 'ERESOLVE' });
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', ignore: ['react'] }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: { ignore: ['react'] }, io });
 
       assert.deepEqual(drafted(io), [['convertToDraft', { nodeId: 'PR_kwDOA' }]]);
     });
 
     it('leaves it ready for review for a clean gap that installs', async () => {
       const io = fakeIo(LATEST, { openPullRequest: await openReady() });
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', ignore: ['react'] }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: { ignore: ['react'] }, io });
 
       assert.deepEqual(drafted(io), []);
     });
 
     it('does not convert a bump PR that is already a draft', async () => {
       const io = fakeIo(LATEST, { openPullRequest: { ...(await openReady()), draft: true } });
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: {}, io });
 
       assert.deepEqual(drafted(io), []);
     });
@@ -600,7 +603,10 @@ describe('run', () => {
                 {
                   version: '1.0.0',
                   entries: [
-                    { type: 'breaking', text: '💔 [BREAKING CHANGE] `Modal`: `loadingText` removed' },
+                    {
+                      type: 'breaking',
+                      text: '💔 [BREAKING CHANGE] `Modal`: `loadingText` removed',
+                    },
                   ],
                 },
               ],
@@ -623,6 +629,23 @@ describe('run', () => {
       assert.ok(body.indexOf('hearth-codemod') < body.indexOf('<details>'));
     });
 
+    it('puts the codemod one blank line under the package heading when the gap lists no breaking entry', async () => {
+      const name = '@utilitywarehouse/hearth-react';
+      const io = fakeIo({ ...LATEST, [name]: '1.0.0' });
+      io.changes = async args =>
+        args.name === name
+          ? { ...CHANGES[name], to: '1.0.0', versions: [{ version: '1.0.0', entries: [] }] }
+          : CHANGES[args.name];
+      const { body } = await openPr(await fixtureRepo(), io);
+
+      assert.ok(
+        body.includes(
+          '### `@utilitywarehouse/hearth-react`\n\nCrossing v1 has a migration codemod'
+        ),
+        body
+      );
+    });
+
     it('names no codemod when the gap stays within a major', async () => {
       const { body } = await openPr(await fixtureRepo());
 
@@ -631,7 +654,7 @@ describe('run', () => {
 
     it('opens the bump PR ready for review, with no breaking section, for a clean gap', async () => {
       const io = fakeIo();
-      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', ignore: ['react'] }, io });
+      await run({ repoDir: await fixtureRepo(), inputs: { ignore: ['react'] }, io });
 
       const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
       assert.equal(pr.draft, false);
@@ -648,7 +671,7 @@ describe('run', () => {
     it(`updates the lockfile with ${packageManager} when the repo has ${lockfile}`, async () => {
       const repoDir = await withLockfile(lockfile, lockfile === 'yarn.lock' ? undefined : lockfile);
       const io = fakeIo();
-      await run({ repoDir, inputs: { token: 't' }, io });
+      await run({ repoDir, inputs: {}, io });
 
       assert.deepEqual(
         io.calls.filter(([name]) => name === 'install'),

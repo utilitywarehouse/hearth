@@ -2,7 +2,7 @@
 // per bumped package. Pure: no I/O.
 import { parse } from './semver.mjs';
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('h') ? 'es' : 's'}`;
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('h') ? 'es' : 's'}`;
 
 /** How far `from` is behind `to`, counted in the largest part that differs. */
 const drift = (from, to) => {
@@ -12,7 +12,8 @@ const drift = (from, to) => {
   return plural(b[2] - a[2], 'patch');
 };
 
-const COUNTS = ['breaking', 'feature', 'enhancement', 'fix', 'other'];
+// The summary table's change-type columns, in order.
+const CHANGE_TYPE_ORDER = ['breaking', 'feature', 'enhancement', 'fix', 'other'];
 
 /** One row per package: installed → latest, drift and change counts by type. */
 export const summaryTable = changes =>
@@ -21,7 +22,7 @@ export const summaryTable = changes =>
     '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ...changes.map(
       c =>
-        `| \`${c.package.name}\` | ${c.from} → ${c.to} | ${drift(c.from, c.to)} | ${COUNTS.map(
+        `| \`${c.package.name}\` | ${c.from} → ${c.to} | ${drift(c.from, c.to)} | ${CHANGE_TYPE_ORDER.map(
           k => c.counts[k]
         ).join(' | ')} |`
     ),
@@ -82,9 +83,9 @@ export const breakingChanges = changes => {
     ...packages.flatMap(p => [
       '',
       `### \`${p.name}\``,
-      '',
-      ...p.entries.map(e => `- ${e.text}`),
-      ...p.codemods.flatMap(line => ['', line]),
+      ...[p.entries.map(e => `- ${e.text}`).join('\n'), ...p.codemods]
+        .filter(Boolean)
+        .flatMap(block => ['', block]),
     ]),
   ].join('\n');
 };

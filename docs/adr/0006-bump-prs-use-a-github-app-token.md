@@ -1,5 +1,5 @@
 ---
-status: superseded by ADR-0007
+status: superseded by ADR 0007
 ---
 
 # Bump PRs are opened with a GitHub App token, not `GITHUB_TOKEN`
