@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, readFile, rename } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -19,11 +19,27 @@ const fixtureRepo = async () => {
   return dir;
 };
 
+// `hearth changes --json` output for each package's gap in the consumer fixture.
+const CHANGES = Object.fromEntries(
+  await Promise.all(
+    ['react', 'react-native', 'tokens'].map(async short => [
+      `@utilitywarehouse/hearth-${short}`,
+      JSON.parse(await readFile(new URL(`./fixtures/changes/${short}.json`, import.meta.url))),
+    ])
+  )
+);
+
 const fakeIo = (latest = LATEST, { openPullRequest = null } = {}) => {
   const calls = [];
+  const changesCalls = [];
   return {
     calls,
+    changesCalls,
     latestVersion: async name => latest[name],
+    changes: async args => {
+      changesCalls.push(args);
+      return CHANGES[args.name];
+    },
     install: async args => {
       calls.push(['install', args]);
       return { ok: true };
@@ -49,6 +65,11 @@ const firstRunBody = async latest => {
 };
 
 const readJson = async (dir, path) => JSON.parse(await readFile(join(dir, path), 'utf8'));
+
+const openPr = async (repoDir, io = fakeIo()) => {
+  await run({ repoDir, inputs: { token: 't' }, io });
+  return io.calls.find(([name]) => name === 'createPullRequest')[1];
+};
 
 describe('run', () => {
   it('bumps every Hearth dependency to latest, keeping its range style', async () => {
@@ -85,6 +106,24 @@ describe('run', () => {
     assert.ok(pr.body.length > 0);
   });
 
+  it('opens the PR body with a summary table of drift and change counts per package', async () => {
+    const { body } = await openPr(await fixtureRepo());
+
+    assert.ok(
+      body.startsWith(
+        [
+          '| Package | Installed → latest | Drift | Breaking | Features | Enhancements | Fixes | Other |',
+          '| --- | --- | --- | --- | --- | --- | --- | --- |',
+          '| `@utilitywarehouse/hearth-react` | 0.5.2 → 0.7.0 | 2 minors | 1 | 1 | 0 | 1 | 1 |',
+          '| `@utilitywarehouse/hearth-react-native` | 0.9.2 → 0.9.6 | 4 patches | 0 | 0 | 1 | 1 | 0 |',
+          '| `@utilitywarehouse/hearth-tokens` | 0.3.4 → 0.6.0 | 3 minors | 0 | 2 | 0 | 0 | 0 |',
+          '',
+        ].join('\n')
+      ),
+      body
+    );
+  });
+
   it('opens no PR and installs nothing when every Hearth dependency is at latest', async () => {
     const repoDir = await fixtureRepo();
     const before = await readFile(join(repoDir, 'package.json'), 'utf8');
@@ -97,6 +136,78 @@ describe('run', () => {
 
     assert.deepEqual(io.calls, []);
     assert.equal(await readFile(join(repoDir, 'package.json'), 'utf8'), before);
+  });
+
+  // The consumer fixture's yarn.lock is yarn v1; the others swap it for
+  // fixtures/lockfiles/<fixture>, resolving the same versions.
+  const withLockfile = async (lockfile, fixture) => {
+    const repoDir = await fixtureRepo();
+    if (fixture) {
+      await rm(join(repoDir, 'yarn.lock'));
+      await cp(
+        new URL(`./fixtures/lockfiles/${fixture}`, import.meta.url),
+        join(repoDir, lockfile)
+      );
+    }
+    return repoDir;
+  };
+
+  for (const [lockfile, packageManager, fixture] of [
+    ['yarn.lock', 'yarn v1'],
+    ['yarn.lock', 'yarn berry', 'yarn-berry.lock'],
+    ['package-lock.json', 'npm', 'package-lock.json'],
+    ['pnpm-lock.yaml', 'pnpm', 'pnpm-lock.yaml'],
+  ]) {
+    it(`reads changes from the version the ${packageManager} lockfile resolves to latest`, async () => {
+      const io = fakeIo();
+      await run({ repoDir: await withLockfile(lockfile, fixture), inputs: { token: 't' }, io });
+
+      assert.deepEqual(io.changesCalls, [
+        { name: '@utilitywarehouse/hearth-react', from: '0.5.2', to: '0.7.0' },
+        { name: '@utilitywarehouse/hearth-react-native', from: '0.9.2', to: '0.9.6' },
+        { name: '@utilitywarehouse/hearth-tokens', from: '0.3.4', to: '0.6.0' },
+      ]);
+    });
+  }
+
+  it('reads changes from the declared version when the lockfile does not resolve it', async () => {
+    const repoDir = await fixtureRepo();
+    await writeFile(join(repoDir, 'yarn.lock'), '# yarn lockfile v1\n');
+    const io = fakeIo();
+    await run({ repoDir, inputs: { token: 't' }, io });
+
+    assert.deepEqual(
+      io.changesCalls.map(({ from }) => from),
+      ['0.5.0', '0.9.2', '0.3.1']
+    );
+  });
+
+  it('folds each package changelog for the gap into a details block, newest version first', async () => {
+    const { body } = await openPr(await fixtureRepo());
+
+    assert.ok(
+      body.includes(
+        [
+          '<details>',
+          '<summary><code>@utilitywarehouse/hearth-react</code> 0.5.2 → 0.7.0</summary>',
+          '',
+          '### 0.7.0',
+          '',
+          '- 💔 [BREAKING CHANGE] `Button`: `size` prop removed',
+          '- 🌟 [FEATURE] `Tooltip` component',
+          '',
+          '### 0.6.0',
+          '',
+          '- 🐛 [FIX] `Modal` focus returns to the trigger',
+          '- Updated dependencies',
+          '',
+          '</details>',
+        ].join('\n')
+      ),
+      body
+    );
+    assert.equal(body.match(/<details>/g).length, 3);
+    assert.ok(body.indexOf('| Package |') < body.indexOf('<details>'));
   });
 
   it('opens the bump PR as a draft with the error output when install fails', async () => {
@@ -129,6 +240,19 @@ describe('run', () => {
 
     await assert.rejects(run({ repoDir, inputs: { token: 't' }, io }), {
       message: /latest version of @utilitywarehouse\/hearth-tokens.*ECONNRESET/,
+    });
+    assert.deepEqual(io.calls, []);
+  });
+
+  it('fails before installing or touching GitHub when hearth changes fails', async () => {
+    const repoDir = await fixtureRepo();
+    const io = fakeIo();
+    io.changes = async () => {
+      throw new Error('npx exited 3');
+    };
+
+    await assert.rejects(run({ repoDir, inputs: { token: 't' }, io }), {
+      message: /hearth changes for @utilitywarehouse\/hearth-react.*exited 3/,
     });
     assert.deepEqual(io.calls, []);
   });
@@ -207,9 +331,7 @@ describe('run', () => {
     ['pnpm-lock.yaml', 'pnpm'],
   ]) {
     it(`updates the lockfile with ${packageManager} when the repo has ${lockfile}`, async () => {
-      const repoDir = await fixtureRepo();
-      if (lockfile !== 'yarn.lock')
-        await rename(join(repoDir, 'yarn.lock'), join(repoDir, lockfile));
+      const repoDir = await withLockfile(lockfile, lockfile === 'yarn.lock' ? undefined : lockfile);
       const io = fakeIo();
       await run({ repoDir, inputs: { token: 't' }, io });
 

@@ -1,5 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { prBody } from './body.mjs';
+import { installedVersions } from './lockfile.mjs';
 
 const HEARTH = /^@utilitywarehouse\/hearth-/;
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies'];
@@ -53,7 +55,8 @@ export const run = async ({ repoDir, io }) => {
     )
   );
 
-  const bumped = new Set();
+  // Bumped package → the versions it was declared at.
+  const bumped = new Map();
   for (const { path, json } of manifests) {
     let changed = false;
     for (const field of DEP_FIELDS) {
@@ -61,7 +64,7 @@ export const run = async ({ repoDir, io }) => {
         const prefix = names.has(name) ? RANGE.exec(range)?.[1] : undefined;
         if (prefix === undefined || prefix + latest[name] === range) continue;
         json[field][name] = prefix + latest[name];
-        bumped.add(name);
+        bumped.set(name, [...(bumped.get(name) ?? []), range.slice(prefix.length)]);
         changed = true;
       }
     }
@@ -69,7 +72,20 @@ export const run = async ({ repoDir, io }) => {
   }
   if (bumped.size === 0) return;
 
+  const packageManager = await detectPackageManager(repoDir);
+  // Read before install rewrites the lockfile.
+  const installed = await installedVersions({ repoDir, packageManager, declared: bumped });
+
   // Every read that can fail transiently happens before the first GitHub write.
+  const changes = await Promise.all(
+    [...bumped.keys()]
+      .sort()
+      .map(name =>
+        attempt(`Reading hearth changes for ${name}`, () =>
+          io.changes({ name, from: installed[name], to: latest[name] })
+        )
+      )
+  );
   const base = await attempt('Looking up the GitHub default branch', () =>
     io.github.defaultBranch()
   );
@@ -78,12 +94,11 @@ export const run = async ({ repoDir, io }) => {
   );
 
   // A failed install is the consumer's to fix, so it still gets a (draft) PR.
-  const install = await io.install({ repoDir, packageManager: await detectPackageManager(repoDir) });
+  const install = await io.install({ repoDir, packageManager });
 
   const title = `Bump ${bumped.size} Hearth package${bumped.size === 1 ? '' : 's'}`;
-  const targets = Object.fromEntries([...bumped].map(name => [name, latest[name]]));
-  // Placeholder body: the summary table and changelogs come later (UWDS-5396).
-  let body = [...bumped].map(name => `- \`${name}\` → ${latest[name]}`).join('\n');
+  const targets = Object.fromEntries([...bumped.keys()].map(name => [name, latest[name]]));
+  let body = prBody(changes);
   if (!install.ok) body += `\n\n## Install failed\n\n\`\`\`\n${install.output}\n\`\`\``;
   body += '\n\n' + writeTargets(targets);
 
