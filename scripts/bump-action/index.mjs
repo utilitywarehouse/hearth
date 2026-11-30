@@ -16,6 +16,6 @@ const list = value =>
 
 await run({
   repoDir: REPO_DIR,
-  inputs: { token: TOKEN, ignore: list(IGNORE), reviewers: list(REVIEWERS) },
+  inputs: { ignore: list(IGNORE), reviewers: list(REVIEWERS) },
   io: createIo({ token: TOKEN, repository: GITHUB_REPOSITORY }),
 });

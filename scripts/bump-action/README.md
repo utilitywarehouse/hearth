@@ -64,11 +64,11 @@ jobs:
 
 ## What gets bumped
 
-- Every `@utilitywarehouse/hearth-*` entry in `dependencies`, `devDependencies` and `peerDependencies` of every `package.json` in the repo, root and workspaces, except held-back packages.
+- Every `@utilitywarehouse/hearth-*` entry in `dependencies`, `devDependencies` and `peerDependencies` of the root `package.json` and each workspace package, except held-back packages. Workspaces come from `workspaces` in the root `package.json` or `packages` in `pnpm-workspace.yaml`. Any other `package.json`, such as a test fixture, is left alone.
 - Each one is set to the latest version on npm and keeps its range style: `1.2.3` stays exact, `^1.2.3` keeps the `^`. Other ranges, such as `~1.2.3`, `workspace:*` or tags, are left alone.
 - The lockfile is updated with `install` from your repo's package manager, picked from the lockfile at the repo root: `yarn.lock`, `pnpm-lock.yaml` or `package-lock.json`. The run fails if there is none. Yarn and pnpm run at the version in your `packageManager` field, through Corepack, on Node 24.
 
-If every Hearth dependency that isn't held back is already at latest, the run does nothing: no PR is opened and an open one isn't touched.
+A package whose lockfile already resolves the latest version is skipped, even if its declared range is lower. If every Hearth dependency that isn't held back is already at latest, the run does nothing: no PR is opened and an open one isn't touched.
 
 ## The bump PR
 
@@ -88,7 +88,7 @@ The bump PR opens as a draft when:
 - install fails, for example on peer-dependency resolution. The error is in the body.
 - the gap contains a breaking change, so nobody merges it before the migration work is done.
 
-Otherwise it opens ready for review. If either condition appears while a bump PR is open and ready for review, the next run turns it into a draft. A run never marks a draft ready for review; do that yourself.
+Otherwise it opens ready for review. Each run sets an open bump PR's draft state from the current gap. It turns the PR into a draft when either condition appears, and marks it ready for review once neither holds. If you mark a draft ready yourself, the next run turns it back into a draft while either condition still holds.
 
 ### Updates in place
 
@@ -98,7 +98,7 @@ If you close a bump PR without merging it, the next run opens a new one. Closing
 
 ### Reviewers
 
-Your CODEOWNERS decide who reviews the bump PR. GitHub doesn't request code owners on a draft until it is marked ready for review. Anyone in the `reviewers` input is requested on every run. Design Systems isn't added.
+Your CODEOWNERS decide who reviews the bump PR. GitHub doesn't request code owners on a draft until it is marked ready for review. Anyone in the `reviewers` input is requested on every run. If GitHub refuses the request, for example for someone who isn't a collaborator, the run logs a warning and still succeeds. Design Systems isn't added.
 
 ## Failures
 
