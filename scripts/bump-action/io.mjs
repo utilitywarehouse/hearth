@@ -11,6 +11,32 @@ const sh = (cmd, args, cwd) =>
       )
   );
 
+// GitHub caps a PR body at 65,536 characters; keep the end, where the error is.
+const MAX_INSTALL_OUTPUT = 20_000;
+
+/**
+ * Runs an install, echoing its output to the log. Resolves `{ ok: false, output }`
+ * on a non-zero exit (the consumer's to fix); rejects only if it can't start.
+ */
+const install = (cmd, args, cwd) =>
+  new Promise((resolve, reject) => {
+    let output = '';
+    const child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    for (const [stream, out] of [
+      [child.stdout, process.stdout],
+      [child.stderr, process.stderr],
+    ])
+      stream.on('data', chunk => {
+        out.write(chunk);
+        output += chunk;
+      });
+    child
+      .on('error', reject)
+      .on('close', code =>
+        resolve(code === 0 ? { ok: true } : { ok: false, output: output.slice(-MAX_INSTALL_OUTPUT) })
+      );
+  });
+
 const fetchJson = async (url, init = {}) => {
   const res = await fetch(url, init);
   if (!res.ok)
@@ -38,9 +64,11 @@ export const createIo = ({ token, repository }) => {
     latestVersion: async name =>
       (await fetchJson(`https://registry.npmjs.org/${name}/latest`)).version,
 
-    install: ({ repoDir, packageManager }) => sh(packageManager, ['install'], repoDir),
+    install: ({ repoDir, packageManager }) => install(packageManager, ['install'], repoDir),
 
     github: {
+      defaultBranch: async () => (await github('')).default_branch,
+
       /** @returns {Promise<{ number: number, body: string } | null>} */
       findOpenPullRequest: async ({ branch }) => {
         const owner = repository.split('/')[0];
@@ -71,13 +99,11 @@ export const createIo = ({ token, repository }) => {
         await git('push', '--force', 'origin', `HEAD:refs/heads/${branch}`);
       },
 
-      createPullRequest: async ({ branch, title, body }) => {
-        const { default_branch } = await github('');
-        return github('/pulls', {
+      createPullRequest: ({ branch, base, title, body, draft }) =>
+        github('/pulls', {
           method: 'POST',
-          body: JSON.stringify({ head: branch, base: default_branch, title, body }),
-        });
-      },
+          body: JSON.stringify({ head: branch, base, title, body, draft }),
+        }),
     },
   };
 };
