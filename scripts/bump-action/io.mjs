@@ -1,6 +1,9 @@
 // The bump action's side effects: npm registry, package-manager install, git
 // and the GitHub API. Tests replace this with a fake; see run.test.mjs.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 const sh = (cmd, args, cwd) =>
   new Promise((resolve, reject) =>
@@ -33,7 +36,9 @@ const install = (cmd, args, cwd) =>
     child
       .on('error', reject)
       .on('close', code =>
-        resolve(code === 0 ? { ok: true } : { ok: false, output: output.slice(-MAX_INSTALL_OUTPUT) })
+        resolve(
+          code === 0 ? { ok: true } : { ok: false, output: output.slice(-MAX_INSTALL_OUTPUT) }
+        )
       );
   });
 
@@ -63,6 +68,26 @@ export const createIo = ({ token, repository }) => {
   return {
     latestVersion: async name =>
       (await fetchJson(`https://registry.npmjs.org/${name}/latest`)).version,
+
+    // `hearth changes` JSON contract: packages/cli/README.md.
+    changes: async ({ name, from, to }) => {
+      const { stdout } = await execFileAsync(
+        'npx',
+        [
+          '-y',
+          '@utilitywarehouse/hearth-cli',
+          'changes',
+          name,
+          '--from',
+          from,
+          '--to',
+          to,
+          '--json',
+        ],
+        { maxBuffer: 16 * 1024 * 1024 }
+      );
+      return JSON.parse(stdout);
+    },
 
     install: ({ repoDir, packageManager }) => install(packageManager, ['install'], repoDir),
 

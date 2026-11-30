@@ -1,0 +1,16 @@
+{
+  "package": { "name": "@utilitywarehouse/hearth-react-native", "version": "0.9.2" },
+  "from": "0.9.2",
+  "to": "0.9.6",
+  "counts": { "breaking": 0, "feature": 0, "enhancement": 1, "fix": 1, "other": 0 },
+  "versions": [
+    {
+      "version": "0.9.6",
+      "entries": [{ "type": "fix", "text": "🐛 [FIX] `Input` keyboard type on Android" }]
+    },
+    {
+      "version": "0.9.4",
+      "entries": [{ "type": "enhancement", "text": "💅 [ENHANCEMENT] `Card` accepts `testID`" }]
+    }
+  ]
+}
