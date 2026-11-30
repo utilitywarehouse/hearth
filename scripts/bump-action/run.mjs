@@ -30,10 +30,15 @@ const findPackageJsons = async dir =>
  *
  * @param {object} opts
  * @param {string} opts.repoDir Consumer repo checkout.
- * @param {{ token: string }} opts.inputs Reusable workflow inputs.
+ * @param {{ token: string, ignore?: string[], reviewers?: string[] }} opts.inputs
+ *   Reusable workflow inputs.
  * @param {object} opts.io Side effects: see io.mjs for the real implementation.
  */
-export const run = async ({ repoDir, io }) => {
+export const run = async ({ repoDir, inputs, io }) => {
+  // `ignore` takes short (`tokens`) or full (`@utilitywarehouse/hearth-tokens`) names.
+  const ignored = new Set(
+    (inputs.ignore ?? []).map(n => (n.startsWith('@') ? n : `@utilitywarehouse/hearth-${n}`))
+  );
   const manifests = await Promise.all(
     (await findPackageJsons(repoDir)).map(async path => ({
       path,
@@ -43,7 +48,9 @@ export const run = async ({ repoDir, io }) => {
 
   const names = new Set(
     manifests.flatMap(({ json }) =>
-      DEP_FIELDS.flatMap(field => Object.keys(json[field] ?? {}).filter(n => HEARTH.test(n)))
+      DEP_FIELDS.flatMap(field =>
+        Object.keys(json[field] ?? {}).filter(n => HEARTH.test(n) && !ignored.has(n))
+      )
     )
   );
   const latest = Object.fromEntries(
@@ -102,17 +109,26 @@ export const run = async ({ repoDir, io }) => {
   if (!install.ok) body += `\n\n## Install failed\n\n\`\`\`\n${install.output}\n\`\`\``;
   body += '\n\n' + writeTargets(targets);
 
+  const requestReviewers = number =>
+    inputs.reviewers?.length &&
+    attempt(`Requesting reviewers on bump PR #${number}`, () =>
+      io.github.requestReviewers({ number, reviewers: inputs.reviewers })
+    );
+
   await attempt(`Pushing the ${BRANCH} branch`, () =>
     io.github.pushBranch({ repoDir, branch: BRANCH, message: title })
   );
-  if (!open)
-    return attempt('Opening the bump PR', () =>
+  if (!open) {
+    const { number } = await attempt('Opening the bump PR', () =>
       io.github.createPullRequest({ branch: BRANCH, base, title, body, draft: !install.ok })
     );
+    return requestReviewers(number);
+  }
 
   await attempt(`Updating bump PR #${open.number}`, () =>
     io.github.updatePullRequest({ number: open.number, title, body })
   );
+  await requestReviewers(open.number);
   const previous = readTargets(open.body);
   const moved = Object.entries(targets).filter(([name, v]) => previous[name] !== v);
   if (moved.length === 0) return;

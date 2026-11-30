@@ -49,7 +49,11 @@ const fakeIo = (latest = LATEST, { openPullRequest = null } = {}) => {
       findOpenPullRequest: async ({ branch }) =>
         branch === 'hearth-bump' ? openPullRequest : null,
       pushBranch: async args => calls.push(['pushBranch', args]),
-      createPullRequest: async args => calls.push(['createPullRequest', args]),
+      createPullRequest: async args => {
+        calls.push(['createPullRequest', args]);
+        return { number: 7 };
+      },
+      requestReviewers: async args => calls.push(['requestReviewers', args]),
       updatePullRequest: async args => calls.push(['updatePullRequest', args]),
       comment: async args => calls.push(['comment', args]),
     },
@@ -323,6 +327,65 @@ describe('run', () => {
       io.calls.map(([name]) => name),
       ['install', 'pushBranch', 'createPullRequest']
     );
+  });
+
+  describe('ignore', () => {
+    it('leaves held-back packages, by short or full name, untouched and out of the PR', async () => {
+      const repoDir = await fixtureRepo();
+      const io = fakeIo();
+      await run({
+        repoDir,
+        inputs: { token: 't', ignore: ['tokens', '@utilitywarehouse/hearth-react-native'] },
+        io,
+      });
+
+      const root = await readJson(repoDir, 'package.json');
+      assert.equal(root.dependencies['@utilitywarehouse/hearth-react'], '^0.7.0');
+      assert.deepEqual(root.devDependencies, { '@utilitywarehouse/hearth-tokens': '^0.3.1' });
+      const app = await readJson(repoDir, 'packages/app/package.json');
+      assert.deepEqual(app.dependencies, { '@utilitywarehouse/hearth-react-native': '0.9.2' });
+
+      const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
+      assert.equal(pr.title, 'Bump 1 Hearth package');
+      assert.doesNotMatch(pr.body, /hearth-tokens|hearth-react-native/);
+    });
+
+    it('opens no PR when every drifted package is held back', async () => {
+      const io = fakeIo();
+      await run({
+        repoDir: await fixtureRepo(),
+        inputs: { token: 't', ignore: ['react', 'react-native', 'tokens'] },
+        io,
+      });
+
+      assert.deepEqual(io.calls, []);
+    });
+  });
+
+  describe('reviewers', () => {
+    const reviewers = ['octocat', 'utilitywarehouse/design-systems'];
+
+    it('requests them on a new bump PR', async () => {
+      const io = fakeIo();
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', reviewers }, io });
+
+      assert.deepEqual(io.calls.at(-1), ['requestReviewers', { number: 7, reviewers }]);
+    });
+
+    it('requests them again when updating the open bump PR', async () => {
+      const body = await firstRunBody(LATEST);
+      const io = fakeIo(LATEST, { openPullRequest: { number: 42, body } });
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', reviewers }, io });
+
+      assert.deepEqual(io.calls.at(-1), ['requestReviewers', { number: 42, reviewers }]);
+    });
+
+    it('requests nobody without the input', async () => {
+      const io = fakeIo();
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+
+      assert.ok(!io.calls.some(([name]) => name === 'requestReviewers'));
+    });
   });
 
   for (const [lockfile, packageManager] of [
