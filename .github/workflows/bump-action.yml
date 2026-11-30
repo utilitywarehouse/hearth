@@ -18,6 +18,21 @@ name: '⬆️ Hearth bump action'
 
 on:
   workflow_call:
+    inputs:
+      ignore:
+        description: >-
+          Hearth packages to hold back, comma- or newline-separated. Short
+          (`tokens`) or full (`@utilitywarehouse/hearth-tokens`) names.
+        type: string
+        required: false
+        default: ''
+      reviewers:
+        description: >-
+          Users or `org/team` slugs to request on the bump PR, comma- or
+          newline-separated, on top of CODEOWNERS. Nobody by default.
+        type: string
+        required: false
+        default: ''
     secrets:
       token:
         description: >-
@@ -65,3 +80,5 @@ jobs:
         env:
           REPO_DIR: consumer
           TOKEN: ${{ secrets.token }}
+          IGNORE: ${{ inputs.ignore }}
+          REVIEWERS: ${{ inputs.reviewers }}

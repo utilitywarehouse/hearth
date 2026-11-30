@@ -104,6 +104,18 @@ export const createIo = ({ token, repository }) => {
       updatePullRequest: ({ number, title, body }) =>
         github(`/pulls/${number}`, { method: 'PATCH', body: JSON.stringify({ title, body }) }),
 
+      // `org/team` slugs go to team_reviewers as the bare team slug.
+      requestReviewers: ({ number, reviewers }) => {
+        const teams = reviewers.filter(r => r.includes('/'));
+        return github(`/pulls/${number}/requested_reviewers`, {
+          method: 'POST',
+          body: JSON.stringify({
+            reviewers: reviewers.filter(r => !r.includes('/')),
+            team_reviewers: teams.map(t => t.split('/')[1]),
+          }),
+        });
+      },
+
       comment: ({ number, body }) =>
         github(`/issues/${number}/comments`, { method: 'POST', body: JSON.stringify({ body }) }),
 
