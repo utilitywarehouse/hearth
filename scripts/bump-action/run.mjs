@@ -6,6 +6,16 @@ const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies'];
 // `^1.2.3` or `1.2.3`; anything else (workspace:, ranges, tags) is left alone.
 const RANGE = /^(\^?)\d/;
 
+// Transient failures (network, registry, GitHub) fail the run so the next
+// scheduled run retries; the message says which step failed.
+const attempt = async (what, fn) => {
+  try {
+    return await fn();
+  } catch (error) {
+    throw new Error(`${what} failed: ${error.message}`, { cause: error });
+  }
+};
+
 const findPackageJsons = async dir =>
   (await readdir(dir, { recursive: true, withFileTypes: true }))
     .filter(e => e.isFile() && e.name === 'package.json')
@@ -35,7 +45,12 @@ export const run = async ({ repoDir, io }) => {
     )
   );
   const latest = Object.fromEntries(
-    await Promise.all([...names].map(async name => [name, await io.latestVersion(name)]))
+    await Promise.all(
+      [...names].map(async name => [
+        name,
+        await attempt(`Looking up the latest version of ${name}`, () => io.latestVersion(name)),
+      ])
+    )
   );
 
   const bumped = new Set();
@@ -54,31 +69,48 @@ export const run = async ({ repoDir, io }) => {
   }
   if (bumped.size === 0) return;
 
-  await io.install({ repoDir, packageManager: await detectPackageManager(repoDir) });
+  // Every read that can fail transiently happens before the first GitHub write.
+  const base = await attempt('Looking up the GitHub default branch', () =>
+    io.github.defaultBranch()
+  );
+  const open = await attempt('Looking up the open bump PR', () =>
+    io.github.findOpenPullRequest({ branch: BRANCH })
+  );
+
+  // A failed install is the consumer's to fix, so it still gets a (draft) PR.
+  const install = await io.install({ repoDir, packageManager: await detectPackageManager(repoDir) });
 
   const title = `Bump ${bumped.size} Hearth package${bumped.size === 1 ? '' : 's'}`;
   const targets = Object.fromEntries([...bumped].map(name => [name, latest[name]]));
-  const open = await io.github.findOpenPullRequest({ branch: BRANCH });
-  await io.github.pushBranch({ repoDir, branch: BRANCH, message: title });
   // Placeholder body: the summary table and changelogs come later (UWDS-5396).
-  const body =
-    [...bumped].map(name => `- \`${name}\` → ${latest[name]}`).join('\n') +
-    '\n\n' +
-    writeTargets(targets);
-  if (!open) return io.github.createPullRequest({ branch: BRANCH, title, body });
+  let body = [...bumped].map(name => `- \`${name}\` → ${latest[name]}`).join('\n');
+  if (!install.ok) body += `\n\n## Install failed\n\n\`\`\`\n${install.output}\n\`\`\``;
+  body += '\n\n' + writeTargets(targets);
 
-  await io.github.updatePullRequest({ number: open.number, title, body });
+  await attempt(`Pushing the ${BRANCH} branch`, () =>
+    io.github.pushBranch({ repoDir, branch: BRANCH, message: title })
+  );
+  if (!open)
+    return attempt('Opening the bump PR', () =>
+      io.github.createPullRequest({ branch: BRANCH, base, title, body, draft: !install.ok })
+    );
+
+  await attempt(`Updating bump PR #${open.number}`, () =>
+    io.github.updatePullRequest({ number: open.number, title, body })
+  );
   const previous = readTargets(open.body);
   const moved = Object.entries(targets).filter(([name, v]) => previous[name] !== v);
   if (moved.length === 0) return;
-  await io.github.comment({
-    number: open.number,
-    body: [
-      'Targets moved since the last update:',
-      '',
-      ...moved.map(([name, v]) => `- \`${name}\` ${previous[name] ?? 'none'} → ${v}`),
-    ].join('\n'),
-  });
+  await attempt(`Commenting on bump PR #${open.number}`, () =>
+    io.github.comment({
+      number: open.number,
+      body: [
+        'Targets moved since the last update:',
+        '',
+        ...moved.map(([name, v]) => `- \`${name}\` ${previous[name] ?? 'none'} → ${v}`),
+      ].join('\n'),
+    })
+  );
 };
 
 // The bump PR body carries its targets in a hidden comment, so the next run

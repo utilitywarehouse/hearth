@@ -24,8 +24,12 @@ const fakeIo = (latest = LATEST, { openPullRequest = null } = {}) => {
   return {
     calls,
     latestVersion: async name => latest[name],
-    install: async args => calls.push(['install', args]),
+    install: async args => {
+      calls.push(['install', args]);
+      return { ok: true };
+    },
     github: {
+      defaultBranch: async () => 'main',
       findOpenPullRequest: async ({ branch }) =>
         branch === 'hearth-bump' ? openPullRequest : null,
       pushBranch: async args => calls.push(['pushBranch', args]),
@@ -93,6 +97,66 @@ describe('run', () => {
 
     assert.deepEqual(io.calls, []);
     assert.equal(await readFile(join(repoDir, 'package.json'), 'utf8'), before);
+  });
+
+  it('opens the bump PR as a draft with the error output when install fails', async () => {
+    const repoDir = await fixtureRepo();
+    const io = fakeIo();
+    io.install = async () => ({ ok: false, output: 'ERESOLVE could not resolve peer react@^20' });
+    await run({ repoDir, inputs: { token: 't' }, io });
+
+    const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
+    assert.equal(pr.draft, true);
+    assert.match(pr.body, /ERESOLVE could not resolve peer react@\^20/);
+  });
+
+  it('opens the bump PR ready for review when install succeeds', async () => {
+    const repoDir = await fixtureRepo();
+    const io = fakeIo();
+    await run({ repoDir, inputs: { token: 't' }, io });
+
+    const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
+    assert.equal(pr.draft, false);
+  });
+
+  it('fails naming the package when its latest version lookup fails, touching no PR', async () => {
+    const repoDir = await fixtureRepo();
+    const io = fakeIo();
+    io.latestVersion = async name => {
+      if (name === '@utilitywarehouse/hearth-tokens') throw new Error('ECONNRESET');
+      return LATEST[name];
+    };
+
+    await assert.rejects(run({ repoDir, inputs: { token: 't' }, io }), {
+      message: /latest version of @utilitywarehouse\/hearth-tokens.*ECONNRESET/,
+    });
+    assert.deepEqual(io.calls, []);
+  });
+
+  it('fails before pushing when the GitHub default branch lookup fails', async () => {
+    const repoDir = await fixtureRepo();
+    const io = fakeIo();
+    io.github.defaultBranch = async () => {
+      throw new Error('GET /repos/o/r failed: 502');
+    };
+
+    await assert.rejects(run({ repoDir, inputs: { token: 't' }, io }), {
+      message: /default branch.*502/,
+    });
+    assert.deepEqual(
+      io.calls.filter(([name]) => name === 'pushBranch' || name === 'createPullRequest'),
+      []
+    );
+  });
+
+  it('opens the bump PR against the default branch', async () => {
+    const repoDir = await fixtureRepo();
+    const io = fakeIo();
+    io.github.defaultBranch = async () => 'trunk';
+    await run({ repoDir, inputs: { token: 't' }, io });
+
+    const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
+    assert.equal(pr.base, 'trunk');
   });
 
   describe('when the bump PR is still open', () => {
