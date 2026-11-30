@@ -45,4 +45,50 @@ export const changelogDetails = changes =>
     )
     .join('\n\n');
 
-export const prBody = changes => [summaryTable(changes), changelogDetails(changes)].join('\n\n');
+const DOCS = 'https://github.com/utilitywarehouse/hearth/blob/main/packages';
+
+// Package → major → its migration codemod (packages/codemod/README.md).
+// Breaking changes inside 0.x minors have none.
+const CODEMODS = {
+  '@utilitywarehouse/hearth-react': {
+    1: { codemod: 'react/v1/migration', docs: `${DOCS}/react/docs/migration/v1.docs.mdx` },
+  },
+};
+
+/** Migration codemods for each major the bump crosses. Never run, only named. */
+const codemods = c => {
+  const [from, to] = [c.from, c.to].map(v => Number(v.split('.')[0]));
+  return Object.entries(CODEMODS[c.package.name] ?? {})
+    .filter(([major]) => from < major && major <= to)
+    .map(
+      ([major, { codemod, docs }]) =>
+        `Crossing v${major} has a migration codemod: \`npx @utilitywarehouse/hearth-codemod ${codemod} <path>\`. See the [v${major} migration docs](${docs}).`
+    );
+};
+
+/** Every breaking entry in the gap and any migration codemods, by package; empty when there are none. */
+export const breakingChanges = changes => {
+  const packages = changes
+    .map(c => ({
+      name: c.package.name,
+      entries: c.versions.flatMap(v => v.entries.filter(e => e.type === 'breaking')),
+      codemods: codemods(c),
+    }))
+    .filter(p => p.entries.length > 0 || p.codemods.length > 0);
+  if (packages.length === 0) return '';
+  return [
+    '## Breaking changes',
+    ...packages.flatMap(p => [
+      '',
+      `### \`${p.name}\``,
+      '',
+      ...p.entries.map(e => `- ${e.text}`),
+      ...p.codemods.flatMap(line => ['', line]),
+    ]),
+  ].join('\n');
+};
+
+export const prBody = changes =>
+  [summaryTable(changes), breakingChanges(changes), changelogDetails(changes)]
+    .filter(Boolean)
+    .join('\n\n');

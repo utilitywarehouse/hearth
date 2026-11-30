@@ -94,11 +94,27 @@ export const createIo = ({ token, repository }) => {
     github: {
       defaultBranch: async () => (await github('')).default_branch,
 
-      /** @returns {Promise<{ number: number, body: string } | null>} */
+      /** @returns {Promise<{ number: number, nodeId: string, draft: boolean, body: string } | null>} */
       findOpenPullRequest: async ({ branch }) => {
         const owner = repository.split('/')[0];
         const [pr] = await github(`/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}`);
-        return pr ? { number: pr.number, body: pr.body ?? '' } : null;
+        return pr
+          ? { number: pr.number, nodeId: pr.node_id, draft: pr.draft, body: pr.body ?? '' }
+          : null;
+      },
+
+      // REST can't turn an open PR into a draft; GraphQL can, by node ID.
+      convertToDraft: async ({ nodeId }) => {
+        const { errors } = await fetchJson('https://api.github.com/graphql', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            query:
+              'mutation($id: ID!) { convertPullRequestToDraft(input: { pullRequestId: $id }) { clientMutationId } }',
+            variables: { id: nodeId },
+          }),
+        });
+        if (errors) throw new Error(`convertPullRequestToDraft failed: ${JSON.stringify(errors)}`);
       },
 
       updatePullRequest: ({ number, title, body }) =>
