@@ -1,11 +1,12 @@
 // Builds the bump PR body from `hearth changes --json` output, one document
 // per bumped package. Pure: no I/O.
+import { parse } from './semver.mjs';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word.endsWith('h') ? 'es' : 's'}`;
 
 /** How far `from` is behind `to`, counted in the largest part that differs. */
 const drift = (from, to) => {
-  const [a, b] = [from, to].map(v => v.split('.').map(Number));
+  const [a, b] = [from, to].map(parse);
   if (b[0] !== a[0]) return plural(b[0] - a[0], 'major');
   if (b[1] !== a[1]) return plural(b[1] - a[1], 'minor');
   return plural(b[2] - a[2], 'patch');
@@ -57,7 +58,7 @@ const CODEMODS = {
 
 /** Migration codemods for each major the bump crosses. Never run, only named. */
 const codemods = c => {
-  const [from, to] = [c.from, c.to].map(v => Number(v.split('.')[0]));
+  const [from, to] = [c.from, c.to].map(v => parse(v)[0]);
   return Object.entries(CODEMODS[c.package.name] ?? {})
     .filter(([major]) => from < major && major <= to)
     .map(

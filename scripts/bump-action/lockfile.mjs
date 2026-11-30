@@ -2,15 +2,12 @@
 // dependencies, so drift runs from what is installed today, not the range.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { compare } from './semver.mjs';
 
 const LOCKFILE = { yarn: 'yarn.lock', pnpm: 'pnpm-lock.yaml', npm: 'package-lock.json' };
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
-const compare = (a, b) => {
-  const [x, y] = [a, b].map(v => v.split('.').map(Number));
-  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
-};
 const lowest = versions => [...versions].sort(compare)[0];
 
 // yarn v1 (`version "1.2.3"`) and berry (`version: 1.2.3`): one block per

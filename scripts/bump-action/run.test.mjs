@@ -175,6 +175,16 @@ describe('run', () => {
     );
   });
 
+  it('counts drift to a prerelease by its major, minor and patch', async () => {
+    const name = '@utilitywarehouse/hearth-react-native';
+    const io = fakeIo({ ...LATEST, [name]: '0.9.6-rc.1' });
+    io.changes = async args =>
+      args.name === name ? { ...CHANGES[name], to: '0.9.6-rc.1' } : CHANGES[args.name];
+    const { body } = await openPr(await fixtureRepo(), io);
+
+    assert.match(body, /\| `@utilitywarehouse\/hearth-react-native` \| 0\.9\.2 → 0\.9\.6-rc\.1 \| 4 patches \|/);
+  });
+
   it('opens no PR and installs nothing when every Hearth dependency is at latest', async () => {
     const repoDir = await fixtureRepo();
     const before = await readFile(join(repoDir, 'package.json'), 'utf8');
