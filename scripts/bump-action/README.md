@@ -72,10 +72,10 @@ If every Hearth dependency that isn't held back is already at latest, the run do
 
 ## The bump PR
 
-The bump PR comes from the `hearth-bump` branch. Its title says how many Hearth packages it bumps, for example `Bump 3 Hearth packages`. The body has:
+The bump PR comes from the `hearth-bump` branch. Its title says how many Hearth packages it bumps, for example `Bump 3 Hearth packages`, with `(breaking changes)` added when the gap has any. The body has:
 
 1. A table with one row per bumped package: installed → latest, drift, and counts of breaking changes, features, enhancements, fixes and other entries. "Installed" is the version your lockfile resolved before the bump.
-2. Breaking changes across all packages, with the migration codemod command and a link to its docs when a bump crosses a major version that has one. Codemods are never run for you.
+2. When the gap has breaking changes, every breaking entry grouped by package, with the migration codemod command and a link to its docs when a bump crosses a major version that has one. Codemods are never run for you.
 3. One folded `<details>` block per package with its changelog for the gap, from [`hearth changes`](../../packages/cli/README.md).
 4. When install fails, an "Install failed" section with the end of the install output.
 
@@ -88,7 +88,7 @@ The bump PR opens as a draft when:
 - install fails, for example on peer-dependency resolution. The error is in the body.
 - the gap contains a breaking change, so nobody merges it before the migration work is done.
 
-Otherwise it opens ready for review.
+Otherwise it opens ready for review. If either condition appears while a bump PR is open and ready for review, the next run turns it into a draft. A run never marks a draft ready for review; do that yourself.
 
 ### Updates in place
 
