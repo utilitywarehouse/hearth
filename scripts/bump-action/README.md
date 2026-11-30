@@ -68,7 +68,7 @@ jobs:
 - Each one is set to the latest version on npm and keeps its range style: `1.2.3` stays exact, `^1.2.3` keeps the `^`. Other ranges, such as `~1.2.3`, `workspace:*` or tags, are left alone.
 - The lockfile is updated with `install` from your repo's package manager, picked from the lockfile at the repo root: `yarn.lock`, `pnpm-lock.yaml` or `package-lock.json`. The run fails if there is none. Yarn and pnpm run at the version in your `packageManager` field, through Corepack, on Node 24.
 
-If every Hearth dependency that isn't held back is already at latest, the run does nothing: no PR is opened and an open one isn't touched.
+A package whose lockfile already resolves the latest version is skipped, even if its declared range is lower. If every Hearth dependency that isn't held back is already at latest, the run does nothing: no PR is opened and an open one isn't touched.
 
 ## The bump PR
 

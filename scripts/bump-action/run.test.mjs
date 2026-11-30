@@ -189,6 +189,19 @@ describe('run', () => {
     assert.equal(await readFile(join(repoDir, 'package.json'), 'utf8'), before);
   });
 
+  it('skips a package the lockfile already resolves at latest, though its range is lower', async () => {
+    const repoDir = await fixtureRepo();
+    // yarn.lock resolves `^0.5.0` to 0.5.2.
+    const io = fakeIo({ ...LATEST, '@utilitywarehouse/hearth-react': '0.5.2' });
+    await run({ repoDir, inputs: {}, io });
+
+    const root = await readJson(repoDir, 'package.json');
+    assert.equal(root.dependencies['@utilitywarehouse/hearth-react'], '^0.5.0');
+    assert.ok(!io.changesCalls.some(({ name }) => name === '@utilitywarehouse/hearth-react'));
+    const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
+    assert.equal(pr.title, 'Bump 2 Hearth packages');
+  });
+
   // The consumer fixture's yarn.lock is yarn v1; the others swap it for
   // fixtures/lockfiles/<fixture>, resolving the same versions.
   const withLockfile = async (lockfile, fixture) => {

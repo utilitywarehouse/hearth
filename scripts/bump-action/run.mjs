@@ -96,26 +96,37 @@ export const run = async ({ repoDir, inputs, io }) => {
     )
   );
 
-  // Bumped package → the versions it was declared at.
-  const bumped = new Map();
-  for (const { path, json } of manifests) {
-    let changed = false;
-    for (const field of DEP_FIELDS) {
-      for (const [name, range] of Object.entries(json[field] ?? {})) {
+  // Every declared range that lags latest.
+  const lagging = manifests.flatMap(manifest =>
+    DEP_FIELDS.flatMap(field =>
+      Object.entries(manifest.json[field] ?? {}).flatMap(([name, range]) => {
         const prefix = names.has(name) ? RANGE.exec(range)?.[1] : undefined;
-        if (prefix === undefined || prefix + latest[name] === range) continue;
-        json[field][name] = prefix + latest[name];
-        bumped.set(name, [...(bumped.get(name) ?? []), range.slice(prefix.length)]);
-        changed = true;
-      }
-    }
-    if (changed) await writeFile(path, JSON.stringify(json, null, 2) + '\n');
-  }
-  if (bumped.size === 0) return;
+        return prefix === undefined || prefix + latest[name] === range
+          ? []
+          : [{ manifest, field, name, prefix, version: range.slice(prefix.length) }];
+      })
+    )
+  );
+  if (lagging.length === 0) return;
 
+  // Package → the versions it was declared at.
+  const declared = new Map();
+  for (const { name, version } of lagging)
+    declared.set(name, [...(declared.get(name) ?? []), version]);
   const packageManager = await detectPackageManager(repoDir);
   // Read before install rewrites the lockfile.
-  const installed = await installedVersions({ repoDir, packageManager, declared: bumped });
+  const installed = await installedVersions({ repoDir, packageManager, declared });
+  // A package the lockfile already resolves at latest has no gap to bump.
+  const bumped = new Map([...declared].filter(([name]) => installed[name] !== latest[name]));
+  if (bumped.size === 0) return;
+
+  const changed = new Set();
+  for (const { manifest, field, name, prefix } of lagging.filter(l => bumped.has(l.name))) {
+    manifest.json[field][name] = prefix + latest[name];
+    changed.add(manifest);
+  }
+  for (const { path, json } of changed)
+    await writeFile(path, JSON.stringify(json, null, 2) + '\n');
 
   // Every read that can fail transiently happens before the first GitHub write.
   const changes = await Promise.all(
