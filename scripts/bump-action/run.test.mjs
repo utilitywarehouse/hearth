@@ -57,6 +57,7 @@ const fakeIo = (latest = LATEST, { openPullRequest = null } = {}) => {
       updatePullRequest: async args => calls.push(['updatePullRequest', args]),
       comment: async args => calls.push(['comment', args]),
       convertToDraft: async args => calls.push(['convertToDraft', args]),
+      markReadyForReview: async args => calls.push(['markReadyForReview', args]),
     },
   };
 };
@@ -428,6 +429,38 @@ describe('run', () => {
       await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
 
       assert.deepEqual(drafted(io), []);
+    });
+  });
+
+  describe('when the open bump PR is a draft', () => {
+    const openDraft = async () => ({
+      number: 42,
+      nodeId: 'PR_kwDOA',
+      draft: true,
+      body: await firstRunBody(LATEST),
+    });
+    const readied = io => io.calls.filter(([name]) => name === 'markReadyForReview');
+
+    it('marks it ready for review for a clean gap that installs', async () => {
+      const io = fakeIo(LATEST, { openPullRequest: await openDraft() });
+      await run({ repoDir: await fixtureRepo(), inputs: { ignore: ['react'] }, io });
+
+      assert.deepEqual(readied(io), [['markReadyForReview', { nodeId: 'PR_kwDOA' }]]);
+    });
+
+    it('leaves it a draft when the gap has a breaking change', async () => {
+      const io = fakeIo(LATEST, { openPullRequest: await openDraft() });
+      await run({ repoDir: await fixtureRepo(), inputs: {}, io });
+
+      assert.deepEqual(readied(io), []);
+    });
+
+    it('leaves it a draft when install fails', async () => {
+      const io = fakeIo(LATEST, { openPullRequest: await openDraft() });
+      io.install = async () => ({ ok: false, output: 'ERESOLVE' });
+      await run({ repoDir: await fixtureRepo(), inputs: { ignore: ['react'] }, io });
+
+      assert.deepEqual(readied(io), []);
     });
   });
 

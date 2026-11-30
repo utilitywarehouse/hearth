@@ -140,6 +140,10 @@ export const run = async ({ repoDir, inputs, io }) => {
     await attempt(`Turning bump PR #${open.number} into a draft`, () =>
       io.github.convertToDraft({ nodeId: open.nodeId })
     );
+  if (!draft && open.draft)
+    await attempt(`Marking bump PR #${open.number} ready for review`, () =>
+      io.github.markReadyForReview({ nodeId: open.nodeId })
+    );
   await requestReviewers(open.number);
   const previous = readTargets(open.body);
   const moved = Object.entries(targets).filter(([name, v]) => previous[name] !== v);

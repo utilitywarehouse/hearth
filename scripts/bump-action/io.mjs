@@ -77,6 +77,18 @@ export const createIo = ({ token, repository }) => {
       },
     });
 
+  const prMutation = async (mutation, nodeId) => {
+    const { errors } = await fetchJson('https://api.github.com/graphql', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        query: `mutation($id: ID!) { ${mutation}(input: { pullRequestId: $id }) { clientMutationId } }`,
+        variables: { id: nodeId },
+      }),
+    });
+    if (errors) throw new Error(`${mutation} failed: ${JSON.stringify(errors)}`);
+  };
+
   return {
     latestVersion: async name =>
       (await fetchJson(`https://registry.npmjs.org/${name}/latest`)).version,
@@ -118,19 +130,9 @@ export const createIo = ({ token, repository }) => {
           : null;
       },
 
-      // REST can't turn an open PR into a draft; GraphQL can, by node ID.
-      convertToDraft: async ({ nodeId }) => {
-        const { errors } = await fetchJson('https://api.github.com/graphql', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            query:
-              'mutation($id: ID!) { convertPullRequestToDraft(input: { pullRequestId: $id }) { clientMutationId } }',
-            variables: { id: nodeId },
-          }),
-        });
-        if (errors) throw new Error(`convertPullRequestToDraft failed: ${JSON.stringify(errors)}`);
-      },
+      // REST can't toggle an open PR's draft state; GraphQL can, by node ID.
+      convertToDraft: ({ nodeId }) => prMutation('convertPullRequestToDraft', nodeId),
+      markReadyForReview: ({ nodeId }) => prMutation('markPullRequestReadyForReview', nodeId),
 
       updatePullRequest: ({ number, title, body }) =>
         github(`/pulls/${number}`, { method: 'PATCH', body: JSON.stringify({ title, body }) }),

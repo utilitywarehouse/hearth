@@ -88,7 +88,7 @@ The bump PR opens as a draft when:
 - install fails, for example on peer-dependency resolution. The error is in the body.
 - the gap contains a breaking change, so nobody merges it before the migration work is done.
 
-Otherwise it opens ready for review. If either condition appears while a bump PR is open and ready for review, the next run turns it into a draft. A run never marks a draft ready for review; do that yourself.
+Otherwise it opens ready for review. Each run sets an open bump PR's draft state from the current gap. It turns the PR into a draft when either condition appears, and marks it ready for review once neither holds. If you mark a draft ready yourself, the next run turns it back into a draft while either condition still holds.
 
 ### Updates in place
 
