@@ -21,10 +21,14 @@ const MAX_INSTALL_OUTPUT = 20_000;
  * Runs an install, echoing its output to the log. Resolves `{ ok: false, output }`
  * on a non-zero exit (the consumer's to fix); rejects only if it can't start.
  */
-const install = (cmd, args, cwd) =>
+const install = (cmd, args, cwd, env = {}) =>
   new Promise((resolve, reject) => {
     let output = '';
-    const child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, {
+      cwd,
+      env: { ...process.env, ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     for (const [stream, out] of [
       [child.stdout, process.stdout],
       [child.stderr, process.stderr],
@@ -41,6 +45,14 @@ const install = (cmd, args, cwd) =>
         )
       );
   });
+
+// pnpm and Yarn Berry freeze the lockfile when CI=true, which a bump must
+// rewrite. Yarn 1 ignores the variable.
+const INSTALL = {
+  npm: [['install']],
+  pnpm: [['install', '--no-frozen-lockfile']],
+  yarn: [['install'], { YARN_ENABLE_IMMUTABLE_INSTALLS: 'false' }],
+};
 
 const fetchJson = async (url, init = {}) => {
   const res = await fetch(url, init);
@@ -89,7 +101,10 @@ export const createIo = ({ token, repository }) => {
       return JSON.parse(stdout);
     },
 
-    install: ({ repoDir, packageManager }) => install(packageManager, ['install'], repoDir),
+    install: ({ repoDir, packageManager }) => {
+      const [args, env] = INSTALL[packageManager];
+      return install(packageManager, args, repoDir, env);
+    },
 
     github: {
       defaultBranch: async () => (await github('')).default_branch,

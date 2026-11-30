@@ -101,7 +101,10 @@ export const run = async ({ repoDir, inputs, io }) => {
   );
 
   // A failed install is the consumer's to fix, so it still gets a (draft) PR.
-  const install = await io.install({ repoDir, packageManager });
+  // Only a package manager that can't start rejects; that's transient.
+  const install = await attempt(`Installing with ${packageManager}`, () =>
+    io.install({ repoDir, packageManager })
+  );
 
   const breaking = changes.some(c => c.counts.breaking > 0);
   // Breaking changes or a failed install need a human before merge.

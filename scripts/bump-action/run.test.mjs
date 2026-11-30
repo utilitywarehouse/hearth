@@ -226,6 +226,17 @@ describe('run', () => {
     assert.match(pr.body, /ERESOLVE could not resolve peer react@\^20/);
   });
 
+  it('fails, touching no PR, when the package manager cannot start', async () => {
+    const io = fakeIo();
+    io.install = async () => {
+      throw new Error('spawn yarn ENOENT');
+    };
+
+    await assert.rejects(run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io }), {
+      message: /Installing with yarn failed: spawn yarn ENOENT/,
+    });
+    assert.ok(!io.calls.some(([name]) => name === 'pushBranch' || name === 'createPullRequest'));
+  });
 
   it('fails naming the package when its latest version lookup fails, touching no PR', async () => {
     const repoDir = await fixtureRepo();
