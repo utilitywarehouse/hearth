@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -95,6 +95,48 @@ describe('run', () => {
     const app = await readJson(repoDir, 'packages/app/package.json');
     assert.deepEqual(app.dependencies, { '@utilitywarehouse/hearth-react-native': '0.9.6' });
     assert.deepEqual(app.peerDependencies, { '@utilitywarehouse/hearth-tokens': '^0.6.0' });
+  });
+
+  describe('only the root package.json and workspace packages', () => {
+    // A test fixture that pins an old Hearth on purpose.
+    const STRAY = { name: 'stray', dependencies: { '@utilitywarehouse/hearth-react': '0.1.0' } };
+    const withStray = async () => {
+      const repoDir = await fixtureRepo();
+      await mkdir(join(repoDir, 'e2e/fixture'), { recursive: true });
+      await writeFile(join(repoDir, 'e2e/fixture/package.json'), JSON.stringify(STRAY));
+      return repoDir;
+    };
+    const setWorkspaces = async (repoDir, workspaces) => {
+      const root = await readJson(repoDir, 'package.json');
+      await writeFile(join(repoDir, 'package.json'), JSON.stringify({ ...root, workspaces }));
+    };
+
+    for (const [style, arrange] of [
+      ['a workspaces array', () => {}],
+      ['workspaces.packages', repoDir => setWorkspaces(repoDir, { packages: ['packages/*'] })],
+      [
+        'pnpm-workspace.yaml',
+        async repoDir => {
+          await setWorkspaces(repoDir, undefined);
+          await writeFile(
+            join(repoDir, 'pnpm-workspace.yaml'),
+            "# workspace\npackages:\n  - 'packages/*'\n  - \"!**/test/**\"\n\ncatalog:\n  react: ^19.0.0\n"
+          );
+        },
+      ],
+    ]) {
+      it(`bumps the packages ${style} names and leaves any other package.json alone`, async () => {
+        const repoDir = await withStray();
+        await arrange(repoDir);
+        const io = fakeIo();
+        await run({ repoDir, inputs: {}, io });
+
+        const app = await readJson(repoDir, 'packages/app/package.json');
+        assert.deepEqual(app.dependencies, { '@utilitywarehouse/hearth-react-native': '0.9.6' });
+        assert.deepEqual(await readJson(repoDir, 'e2e/fixture/package.json'), STRAY);
+        assert.ok(!io.changesCalls.some(({ from }) => from === '0.1.0'));
+      });
+    }
   });
 
   it('pushes the bump branch after install and opens a bump PR from it', async () => {

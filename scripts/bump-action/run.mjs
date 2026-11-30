@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { glob, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { prBody } from './body.mjs';
 import { installedVersions } from './lockfile.mjs';
@@ -18,11 +18,45 @@ const attempt = async (what, fn) => {
   }
 };
 
-const findPackageJsons = async dir =>
-  (await readdir(dir, { recursive: true, withFileTypes: true }))
-    .filter(e => e.isFile() && e.name === 'package.json')
-    .map(e => join(e.parentPath, e.name))
-    .filter(p => !/[/\\](node_modules|\.git)[/\\]/.test(p));
+// The `packages:` list in pnpm-workspace.yaml: block-style entries only.
+const pnpmWorkspaces = yaml => {
+  const lines = yaml.split('\n');
+  const start = lines.findIndex(l => /^packages:\s*(#.*)?$/.test(l));
+  if (start === -1) return [];
+  const patterns = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^\s*(#.*)?$/.test(line)) continue;
+    const item = /^\s+-\s+(['"]?)(.+?)\1\s*(#.*)?$/.exec(line);
+    if (!item) break;
+    patterns.push(item[2]);
+  }
+  return patterns;
+};
+
+const workspacePatterns = async (repoDir, root) => {
+  if (Array.isArray(root.workspaces)) return root.workspaces;
+  if (root.workspaces?.packages) return root.workspaces.packages;
+  const yaml = await readFile(join(repoDir, 'pnpm-workspace.yaml'), 'utf8').catch(() => '');
+  return pnpmWorkspaces(yaml);
+};
+
+/** The root package.json and one per workspace package; nothing else in the repo. */
+const findPackageJsons = async repoDir => {
+  const root = JSON.parse(await readFile(join(repoDir, 'package.json'), 'utf8'));
+  const patterns = await workspacePatterns(repoDir, root);
+  const include = patterns.filter(p => !p.startsWith('!'));
+  const exclude = patterns
+    .filter(p => p.startsWith('!'))
+    .flatMap(p => [p.slice(1), `${p.slice(1)}/package.json`]);
+  const found = new Set(['package.json']);
+  if (include.length > 0)
+    for await (const path of glob(
+      include.map(p => `${p}/package.json`),
+      { cwd: repoDir, exclude: [...exclude, '**/node_modules/**'] }
+    ))
+      found.add(path);
+  return [...found].map(p => join(repoDir, p));
+};
 
 /**
  * Bumps every Hearth dependency in a consumer repo to latest, updates the

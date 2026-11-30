@@ -64,7 +64,7 @@ jobs:
 
 ## What gets bumped
 
-- Every `@utilitywarehouse/hearth-*` entry in `dependencies`, `devDependencies` and `peerDependencies` of every `package.json` in the repo, root and workspaces, except held-back packages.
+- Every `@utilitywarehouse/hearth-*` entry in `dependencies`, `devDependencies` and `peerDependencies` of the root `package.json` and each workspace package, except held-back packages. Workspaces come from `workspaces` in the root `package.json` or `packages` in `pnpm-workspace.yaml`. Any other `package.json`, such as a test fixture, is left alone.
 - Each one is set to the latest version on npm and keeps its range style: `1.2.3` stays exact, `^1.2.3` keeps the `^`. Other ranges, such as `~1.2.3`, `workspace:*` or tags, are left alone.
 - The lockfile is updated with `install` from your repo's package manager, picked from the lockfile at the repo root: `yarn.lock`, `pnpm-lock.yaml` or `package-lock.json`. The run fails if there is none. Yarn and pnpm run at the version in your `packageManager` field, through Corepack, on Node 24.
 
