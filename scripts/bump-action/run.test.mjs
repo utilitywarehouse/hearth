@@ -56,6 +56,7 @@ const fakeIo = (latest = LATEST, { openPullRequest = null } = {}) => {
       requestReviewers: async args => calls.push(['requestReviewers', args]),
       updatePullRequest: async args => calls.push(['updatePullRequest', args]),
       comment: async args => calls.push(['comment', args]),
+      convertToDraft: async args => calls.push(['convertToDraft', args]),
     },
   };
 };
@@ -106,7 +107,7 @@ describe('run', () => {
     assert.equal(push.branch, 'hearth-bump');
     assert.equal(push.repoDir, repoDir);
     assert.equal(pr.branch, 'hearth-bump');
-    assert.equal(pr.title, 'Bump 3 Hearth packages');
+    assert.equal(pr.title, 'Bump 3 Hearth packages (breaking changes)');
     assert.ok(pr.body.length > 0);
   });
 
@@ -225,14 +226,6 @@ describe('run', () => {
     assert.match(pr.body, /ERESOLVE could not resolve peer react@\^20/);
   });
 
-  it('opens the bump PR ready for review when install succeeds', async () => {
-    const repoDir = await fixtureRepo();
-    const io = fakeIo();
-    await run({ repoDir, inputs: { token: 't' }, io });
-
-    const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
-    assert.equal(pr.draft, false);
-  });
 
   it('fails naming the package when its latest version lookup fails, touching no PR', async () => {
     const repoDir = await fixtureRepo();
@@ -295,13 +288,13 @@ describe('run', () => {
 
       assert.deepEqual(
         io.calls.map(([name]) => name),
-        ['install', 'pushBranch', 'updatePullRequest', 'comment']
+        ['install', 'pushBranch', 'updatePullRequest', 'convertToDraft', 'comment']
       );
       const [, update] = io.calls[2];
       assert.equal(update.number, 42);
-      assert.equal(update.title, 'Bump 3 Hearth packages');
+      assert.equal(update.title, 'Bump 3 Hearth packages (breaking changes)');
       assert.ok(update.body.includes('0.7.0'));
-      const [, comment] = io.calls[3];
+      const [, comment] = io.calls[4];
       assert.equal(comment.number, 42);
       assert.match(comment.body, /`@utilitywarehouse\/hearth-react` 0\.6\.0 → 0\.7\.0/);
       assert.doesNotMatch(comment.body, /hearth-tokens|hearth-react-native/);
@@ -314,7 +307,7 @@ describe('run', () => {
 
       assert.deepEqual(
         io.calls.map(([name]) => name),
-        ['install', 'pushBranch', 'updatePullRequest']
+        ['install', 'pushBranch', 'updatePullRequest', 'convertToDraft']
       );
     });
   });
@@ -346,7 +339,7 @@ describe('run', () => {
       assert.deepEqual(app.dependencies, { '@utilitywarehouse/hearth-react-native': '0.9.2' });
 
       const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
-      assert.equal(pr.title, 'Bump 1 Hearth package');
+      assert.equal(pr.title, 'Bump 1 Hearth package (breaking changes)');
       assert.doesNotMatch(pr.body, /hearth-tokens|hearth-react-native/);
     });
 
@@ -385,6 +378,141 @@ describe('run', () => {
       await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
 
       assert.ok(!io.calls.some(([name]) => name === 'requestReviewers'));
+    });
+  });
+
+  describe('when the open bump PR is ready for review', () => {
+    const openReady = async () => ({
+      number: 42,
+      nodeId: 'PR_kwDOA',
+      draft: false,
+      body: await firstRunBody(LATEST),
+    });
+    const drafted = io => io.calls.filter(([name]) => name === 'convertToDraft');
+
+    it('turns it into a draft when the gap now has a breaking change', async () => {
+      const io = fakeIo(LATEST, { openPullRequest: await openReady() });
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+
+      assert.deepEqual(drafted(io), [['convertToDraft', { nodeId: 'PR_kwDOA' }]]);
+    });
+
+    it('turns it into a draft when install now fails', async () => {
+      const io = fakeIo(LATEST, { openPullRequest: await openReady() });
+      io.install = async () => ({ ok: false, output: 'ERESOLVE' });
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', ignore: ['react'] }, io });
+
+      assert.deepEqual(drafted(io), [['convertToDraft', { nodeId: 'PR_kwDOA' }]]);
+    });
+
+    it('leaves it ready for review for a clean gap that installs', async () => {
+      const io = fakeIo(LATEST, { openPullRequest: await openReady() });
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', ignore: ['react'] }, io });
+
+      assert.deepEqual(drafted(io), []);
+    });
+
+    it('does not convert a bump PR that is already a draft', async () => {
+      const io = fakeIo(LATEST, { openPullRequest: { ...(await openReady()), draft: true } });
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't' }, io });
+
+      assert.deepEqual(drafted(io), []);
+    });
+  });
+
+  // The react fixture's gap (0.5.2 → 0.7.0) has a breaking entry; the others don't.
+  describe('breaking changes', () => {
+    it('opens the bump PR as a draft and flags breaking changes in the title', async () => {
+      const pr = await openPr(await fixtureRepo());
+
+      assert.equal(pr.draft, true);
+      assert.equal(pr.title, 'Bump 3 Hearth packages (breaking changes)');
+    });
+
+    it('lists every breaking entry by package between the summary table and the details', async () => {
+      const io = fakeIo();
+      // Give tokens two breaking entries in different versions too.
+      const tokens = structuredClone(CHANGES['@utilitywarehouse/hearth-tokens']);
+      tokens.counts.breaking = 2;
+      tokens.versions[0].entries.push({
+        type: 'breaking',
+        text: '💔 [BREAKING CHANGE] `color.grey` tokens removed',
+      });
+      tokens.versions[1].entries.push({
+        type: 'breaking',
+        text: '💔 [BREAKING CHANGE] `space.xxs` renamed to `space.2xs`',
+      });
+      io.changes = async args =>
+        args.name === '@utilitywarehouse/hearth-tokens' ? tokens : CHANGES[args.name];
+      const { body } = await openPr(await fixtureRepo(), io);
+
+      const section = [
+        '## Breaking changes',
+        '',
+        '### `@utilitywarehouse/hearth-react`',
+        '',
+        '- 💔 [BREAKING CHANGE] `Button`: `size` prop removed',
+        '',
+        '### `@utilitywarehouse/hearth-tokens`',
+        '',
+        '- 💔 [BREAKING CHANGE] `color.grey` tokens removed',
+        '- 💔 [BREAKING CHANGE] `space.xxs` renamed to `space.2xs`',
+      ].join('\n');
+      assert.ok(body.includes(section), body);
+      assert.ok(body.indexOf('| Package |') < body.indexOf(section));
+      assert.ok(body.indexOf(section) < body.indexOf('<details>'));
+    });
+
+    it('names the migration codemod and its docs when the bump crosses a major that has one', async () => {
+      const io = fakeIo({ ...LATEST, '@utilitywarehouse/hearth-react': '1.0.0' });
+      io.changes = async ({ name }) =>
+        name === '@utilitywarehouse/hearth-react'
+          ? {
+              package: { name, version: '0.5.2' },
+              from: '0.5.2',
+              to: '1.0.0',
+              counts: { breaking: 1, feature: 0, enhancement: 0, fix: 0, other: 0 },
+              versions: [
+                {
+                  version: '1.0.0',
+                  entries: [
+                    { type: 'breaking', text: '💔 [BREAKING CHANGE] `Modal`: `loadingText` removed' },
+                  ],
+                },
+              ],
+            }
+          : CHANGES[name];
+      const { body } = await openPr(await fixtureRepo(), io);
+
+      assert.ok(
+        body.includes(
+          [
+            '### `@utilitywarehouse/hearth-react`',
+            '',
+            '- 💔 [BREAKING CHANGE] `Modal`: `loadingText` removed',
+            '',
+            'Crossing v1 has a migration codemod: `npx @utilitywarehouse/hearth-codemod react/v1/migration <path>`. See the [v1 migration docs](https://github.com/utilitywarehouse/hearth/blob/main/packages/react/docs/migration/v1.docs.mdx).',
+          ].join('\n')
+        ),
+        body
+      );
+      assert.ok(body.indexOf('hearth-codemod') < body.indexOf('<details>'));
+    });
+
+    it('names no codemod when the gap stays within a major', async () => {
+      const { body } = await openPr(await fixtureRepo());
+
+      assert.doesNotMatch(body, /hearth-codemod/);
+    });
+
+    it('opens the bump PR ready for review, with no breaking section, for a clean gap', async () => {
+      const io = fakeIo();
+      await run({ repoDir: await fixtureRepo(), inputs: { token: 't', ignore: ['react'] }, io });
+
+      const [, pr] = io.calls.find(([name]) => name === 'createPullRequest');
+      assert.equal(pr.draft, false);
+      assert.equal(pr.title, 'Bump 2 Hearth packages');
+      assert.doesNotMatch(pr.body, /Breaking changes/);
     });
   });
 

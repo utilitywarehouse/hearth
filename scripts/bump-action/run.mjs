@@ -103,7 +103,12 @@ export const run = async ({ repoDir, inputs, io }) => {
   // A failed install is the consumer's to fix, so it still gets a (draft) PR.
   const install = await io.install({ repoDir, packageManager });
 
-  const title = `Bump ${bumped.size} Hearth package${bumped.size === 1 ? '' : 's'}`;
+  const breaking = changes.some(c => c.counts.breaking > 0);
+  // Breaking changes or a failed install need a human before merge.
+  const draft = breaking || !install.ok;
+  const title =
+    `Bump ${bumped.size} Hearth package${bumped.size === 1 ? '' : 's'}` +
+    (breaking ? ' (breaking changes)' : '');
   const targets = Object.fromEntries([...bumped.keys()].map(name => [name, latest[name]]));
   let body = prBody(changes);
   if (!install.ok) body += `\n\n## Install failed\n\n\`\`\`\n${install.output}\n\`\`\``;
@@ -120,7 +125,7 @@ export const run = async ({ repoDir, inputs, io }) => {
   );
   if (!open) {
     const { number } = await attempt('Opening the bump PR', () =>
-      io.github.createPullRequest({ branch: BRANCH, base, title, body, draft: !install.ok })
+      io.github.createPullRequest({ branch: BRANCH, base, title, body, draft })
     );
     return requestReviewers(number);
   }
@@ -128,6 +133,10 @@ export const run = async ({ repoDir, inputs, io }) => {
   await attempt(`Updating bump PR #${open.number}`, () =>
     io.github.updatePullRequest({ number: open.number, title, body })
   );
+  if (draft && !open.draft)
+    await attempt(`Turning bump PR #${open.number} into a draft`, () =>
+      io.github.convertToDraft({ nodeId: open.nodeId })
+    );
   await requestReviewers(open.number);
   const previous = readTargets(open.body);
   const moved = Object.entries(targets).filter(([name, v]) => previous[name] !== v);
