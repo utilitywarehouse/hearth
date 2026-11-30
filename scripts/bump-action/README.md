@@ -8,7 +8,7 @@ The action is the reusable workflow [`.github/workflows/bump-action.yml`](../../
 
 1. Ask Design Systems to give your repo access to the token. That takes three things:
    - your repo is on the access list of the `HEARTH_BUMP_TOKEN` organisation secret, so the caller workflow can read it;
-   - the machine user has write access to your repo, directly or through a team;
+   - the machine user has write access to your repo, through a team or as a collaborator (a collaborator invite gives no access until the machine user accepts it);
    - the PAT's repository selection covers your repo.
 
    Without the last two, the run fails at checkout with `repository ... not found`: GitHub reports a repo the token can't reach as missing.
