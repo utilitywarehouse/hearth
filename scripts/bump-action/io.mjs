@@ -90,6 +90,9 @@ export const createIo = ({ token, repository }) => {
   };
 
   return {
+    // A workflow command, so it shows as an annotation on the run.
+    warn: message => console.warn(`::warning::${message}`),
+
     latestVersion: async name =>
       (await fetchJson(`https://registry.npmjs.org/${name}/latest`)).version,
 

@@ -117,11 +117,16 @@ export const run = async ({ repoDir, inputs, io }) => {
   if (!install.ok) body += `\n\n## Install failed\n\n\`\`\`\n${install.output}\n\`\`\``;
   body += '\n\n' + writeTargets(targets);
 
-  const requestReviewers = number =>
-    inputs.reviewers?.length &&
-    attempt(`Requesting reviewers on bump PR #${number}`, () =>
-      io.github.requestReviewers({ number, reviewers: inputs.reviewers })
-    );
+  // The PR is complete by now, so a failed request (say, a non-collaborator)
+  // only warns.
+  const requestReviewers = async number => {
+    if (!inputs.reviewers?.length) return;
+    try {
+      await io.github.requestReviewers({ number, reviewers: inputs.reviewers });
+    } catch (error) {
+      io.warn(`Requesting reviewers on bump PR #${number} failed: ${error.message}`);
+    }
+  };
 
   await attempt(`Pushing the ${BRANCH} branch`, () =>
     io.github.pushBranch({ repoDir, branch: BRANCH, message: title })

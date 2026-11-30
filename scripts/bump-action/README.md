@@ -98,7 +98,7 @@ If you close a bump PR without merging it, the next run opens a new one. Closing
 
 ### Reviewers
 
-Your CODEOWNERS decide who reviews the bump PR. GitHub doesn't request code owners on a draft until it is marked ready for review. Anyone in the `reviewers` input is requested on every run. Design Systems isn't added.
+Your CODEOWNERS decide who reviews the bump PR. GitHub doesn't request code owners on a draft until it is marked ready for review. Anyone in the `reviewers` input is requested on every run. If GitHub refuses the request, for example for someone who isn't a collaborator, the run logs a warning and still succeeds. Design Systems isn't added.
 
 ## Failures
 

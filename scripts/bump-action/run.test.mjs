@@ -32,9 +32,12 @@ const CHANGES = Object.fromEntries(
 const fakeIo = (latest = LATEST, { openPullRequest = null } = {}) => {
   const calls = [];
   const changesCalls = [];
+  const warnings = [];
   return {
     calls,
     changesCalls,
+    warnings,
+    warn: message => warnings.push(message),
     latestVersion: async name => latest[name],
     changes: async args => {
       changesCalls.push(args);
@@ -383,6 +386,18 @@ describe('run', () => {
       await run({ repoDir: await fixtureRepo(), inputs: { token: 't', reviewers }, io });
 
       assert.deepEqual(io.calls.at(-1), ['requestReviewers', { number: 42, reviewers }]);
+    });
+
+    it('warns, without failing the run, when the request fails', async () => {
+      const io = fakeIo();
+      io.github.requestReviewers = async () => {
+        throw new Error('422 Reviews may only be requested from collaborators');
+      };
+      await run({ repoDir: await fixtureRepo(), inputs: { reviewers }, io });
+
+      assert.ok(io.calls.some(([name]) => name === 'createPullRequest'));
+      assert.equal(io.warnings.length, 1);
+      assert.match(io.warnings[0], /reviewers on bump PR #7.*only be requested from collaborators/);
     });
 
     it('requests nobody without the input', async () => {
