@@ -1,6 +1,7 @@
 name: '⬆️ Hearth bump action'
 
-# Reusable workflow run by consumer repos' caller workflows (ADRs 0003-0006).
+# Reusable workflow run by consumer repos' caller workflows (ADRs 0003-0005, 0007).
+# Adoption guide: scripts/bump-action/README.md.
 # Bumps every @utilitywarehouse/hearth-* dependency to latest, updates the
 # lockfile and opens a bump PR. The script comes from hearth@main, so fixes
 # reach every consumer without a change to its caller workflow.
@@ -14,7 +15,7 @@ name: '⬆️ Hearth bump action'
 #     bump:
 #       uses: utilitywarehouse/hearth/.github/workflows/bump-action.yml@main
 #       secrets:
-#         token: ${{ secrets.<APP_OR_PAT_TOKEN> }}
+#         token: ${{ secrets.HEARTH_BUMP_TOKEN }}
 
 on:
   workflow_call:
@@ -36,8 +37,9 @@ on:
     secrets:
       token:
         description: >-
-          GitHub App token or machine-user PAT with contents and pull-requests
-          write on the consumer repo. Not GITHUB_TOKEN: PRs it opens run no CI (ADR 0006).
+          Machine-user PAT from the HEARTH_BUMP_TOKEN org secret, with contents
+          and pull-requests write on the consumer repo (ADR 0007). Not
+          GITHUB_TOKEN: PRs it opens run no CI.
         required: true
 
 permissions:
