@@ -33,7 +33,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 
       - name: Run Chromatic
-        uses: chromaui/action@db3ceb5efb0cd7447d63c2d8cce7da732ce89322 # latest
+        uses: chromaui/action@0a7067e5ffc663a631b14db505d8a94b26e1bf2f # latest
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN_REACT }}
           buildScriptName: build:storybook:react
