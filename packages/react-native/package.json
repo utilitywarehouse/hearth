@@ -123,5 +123,10 @@
     "react-native-svg": ">=13.4.0",
     "react-native-unistyles": ">=3.0.0",
     "react-native-web": ">=0.19"
+  },
+  "peerDependenciesMeta": {
+    "react-native-web": {
+      "optional": true
+    }
   }
 }
