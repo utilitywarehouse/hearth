@@ -1,5 +1,17 @@
 # @utilitywarehouse/hearth-react-native
 
+## 0.38.11
+
+### Patch Changes
+
+- [#1912](https://github.com/utilitywarehouse/hearth/pull/1912) [`6e35b3e`](https://github.com/utilitywarehouse/hearth/commit/6e35b3e199e7632744ae77f2a3011e054f678b40) Thanks [@jordmccord](https://github.com/jordmccord)! - 💅 [ENHANCEMENT]: `react-native-web` is now an optional peer dependency
+  
+  `react-native-web` is only needed when running Hearth React Native components on the web. Native-only apps no longer see a missing peer dependency warning for it.
+  
+  **Developer changes**:
+  
+  No action is required. If you render Hearth React Native components on the web, keep `react-native-web` installed.
+
 ## 0.38.10
 
 ### Patch Changes
