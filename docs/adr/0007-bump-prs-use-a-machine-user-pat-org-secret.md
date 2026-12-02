@@ -13,6 +13,6 @@ Supersedes ADR 0006. Bump PRs still can't use `GITHUB_TOKEN`, because its events
 ## Consequences
 
 - The PAT is a long-lived credential tied to a user account. Scope it to contents and pull requests on consumer repos only, and give it an expiry with an owner who rotates it.
-- The org secret's repository access list is the list of repos that can adopt the bump action.
+- A repo can adopt the bump action only when it is on the org secret's repository access list, the machine user has write access to it, and the PAT's repository selection covers it. The PAT acts as the machine user, so it reaches only repos the machine user can.
 - Bump PRs show as authored by the machine user.
 - Combined with ADR 0005, new code on `hearth` `main` runs with this PAT in every consumer repo, so the PAT's scope is what bounds a bad change.
