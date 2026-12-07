@@ -27,27 +27,8 @@ permissions:
 jobs:
   generate:
     name: Generate icons packages
-    permissions:
-      contents: read
-      pull-requests: write
-      id-token: write # allow OIDC token req for vault auth
     runs-on: ubuntu-latest
     steps:
-      # PRs created with the workflow's own token can't start other workflows, so a PR's first push
-      # would get no CI. Falls back to the workflow token if Vault refuses.
-      - name: Fetch Github Tokens
-        id: fetch-github-tokens
-        continue-on-error: true
-        uses: hashicorp/vault-action@v3
-        with:
-          url: ${{ vars.VAULT_URL }}
-          method: jwt
-          path: github-jwt
-          exportEnv: false
-          role: ${{ github.event.repository.name }}
-          secrets: |
-            /github/token/${{ github.event.repository.name }} token | GITHUB_REPO_TOKEN ;
-
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
@@ -107,17 +88,10 @@ jobs:
       - name: Open pull request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN || github.token }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           branch: ${{ inputs.branchName }}
           title: 'Generate updated icons packages'
           commit-message: 'Generate updated icons packages'
           delete-branch: true
           base: main
           body: ${{ steps.vars.outputs.pr_body }}
-
-      - name: Revoke tokens
-        if: always() && steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN != ''
-        run: |
-          curl -sSL -H "Authorization: Bearer ${GITHUB_REPO_TOKEN}" -X DELETE https://api.github.com/installation/token
-        env:
-          GITHUB_REPO_TOKEN: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
