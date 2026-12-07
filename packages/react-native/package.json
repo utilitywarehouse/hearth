@@ -1,6 +1,6 @@
 {
   "name": "@utilitywarehouse/hearth-react-native",
-  "version": "0.38.10",
+  "version": "0.38.11",
   "description": "Utility Warehouse React Native UI library",
   "license": "Apache-2.0",
   "repository": {
@@ -123,5 +123,10 @@
     "react-native-svg": ">=13.4.0",
     "react-native-unistyles": ">=3.0.0",
     "react-native-web": ">=0.19"
+  },
+  "peerDependenciesMeta": {
+    "react-native-web": {
+      "optional": true
+    }
   }
 }
