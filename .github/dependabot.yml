@@ -30,6 +30,8 @@ updates:
           - '*'
     ignore:
       - dependency-name: 'next'
+      - dependency-name: 'style-dictionary'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: 'docker'
     directory: '/apps/server-storybook-docs'
