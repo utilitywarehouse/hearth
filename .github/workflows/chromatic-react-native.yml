@@ -80,7 +80,7 @@ jobs:
 
       - name: Run Chromatic
         id: chromatic
-        uses: chromaui/action@0a7067e5ffc663a631b14db505d8a94b26e1bf2f # latest
+        uses: chromaui/action@2bf39c5491a49e013e1be4f110a28999b2057601 # latest
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN_REACT_NATIVE }}
           buildScriptName: build:storybook:react-native
