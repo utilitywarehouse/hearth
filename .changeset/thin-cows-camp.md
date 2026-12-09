@@ -2,4 +2,4 @@
 "@utilitywarehouse/hearth-react": patch
 ---
 
-🐛 [FIX]: Add `data-testid` to `DatePickerTrigger` component
+🐛 [FIX]: Missing `data-testid` on `DatePickerTrigger`

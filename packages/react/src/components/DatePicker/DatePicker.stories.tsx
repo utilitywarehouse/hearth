@@ -48,6 +48,9 @@ export const Playground: Story = {
       />
     );
   },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('h-DatePicker')).toBeInTheDocument();
+  },
 };
 
 /** Opens the calendar popover on load — used for Chromatic snapshot testing of the expanded state. */
@@ -72,6 +75,7 @@ export const WithCalendarDisplayed: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('open-datepicker')).toBeInTheDocument();
     const trigger = canvas.getByRole('button');
     await userEvent.click(trigger);
     await screen.findByRole('button', { name: /January 2024/ });
