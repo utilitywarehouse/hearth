@@ -214,7 +214,7 @@ export const DatePicker = forwardRef<DatePickerElement, DatePickerProps>((props,
   return (
     <FormField
       className={cn(componentClassName, className)}
-      data-testid={componentClassName}
+      data-testid={(datePickerProps['data-testid'] as string) || componentClassName}
       {...formFieldProps}
     >
       <DatePickerPrimitive
