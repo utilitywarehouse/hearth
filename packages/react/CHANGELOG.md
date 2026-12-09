@@ -1,5 +1,11 @@
 # @utilitywarehouse/hearth-react
 
+## 0.37.4
+
+### Patch Changes
+
+- [#1929](https://github.com/utilitywarehouse/hearth/pull/1929) [`e78ac62`](https://github.com/utilitywarehouse/hearth/commit/e78ac62a43ea886f289cabdf8d3b51bc52ae5764) Thanks [@robphoenix](https://github.com/robphoenix)! - Add `data-testid` to `DatePickerTrigger` component
+
 ## 0.37.3
 
 ### Patch Changes
