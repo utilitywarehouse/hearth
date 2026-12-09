@@ -2,4 +2,4 @@
 "@utilitywarehouse/hearth-react": patch
 ---
 
-🐛 [FIX]: Pass `data-testid` to DatePicker component
+🐛 [FIX]: Custom `data-testid` ignored by `DatePicker`
