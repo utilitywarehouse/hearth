@@ -16,6 +16,7 @@ export const DatePickerTrigger = forwardRef<ComponentRef<'button'>, DatePickerTr
       <button
         ref={ref}
         className={cn(componentClassName, className)}
+        data-testid={componentClassName}
         aria-disabled={disabled || undefined}
         onClick={disabled ? undefined : onClick}
         type="button"
