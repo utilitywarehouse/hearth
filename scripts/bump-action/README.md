@@ -44,12 +44,13 @@ Code merged to `hearth` `main` runs in your repo with this token, so the token's
 
 ## Inputs
 
-Both inputs take a comma- or newline-separated list.
+`ignore` and `reviewers` take a comma- or newline-separated list.
 
 | Input       | Default         | Description |
 | ----------- | --------------- | ----------- |
 | `ignore`    | `''` (none)     | Hearth packages to hold back. Short (`tokens`) or full (`@utilitywarehouse/hearth-tokens`) names. Held-back packages are left at their current version; the others are still bumped. |
 | `reviewers` | `''` (nobody)   | Users or `org/team` slugs to request on the bump PR, on top of CODEOWNERS. Teams must belong to the repo's organisation. |
+| `node_options` | `''` (unset) | Value for `NODE_OPTIONS` during the install, for example `--max_old_space_size=4096` when the install runs out of memory. A caller can't set `env` on a reusable workflow, so this is the way in. |
 
 ```yaml
 jobs:
@@ -64,6 +65,7 @@ jobs:
       reviewers: |
         some-user
         utilitywarehouse/some-team
+      node_options: --max_old_space_size=4096
     secrets:
       npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 ```

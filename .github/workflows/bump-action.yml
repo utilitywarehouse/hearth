@@ -38,6 +38,14 @@ on:
         type: string
         required: false
         default: ''
+      node_options:
+        description: >-
+          Value for NODE_OPTIONS during the install, for example
+          `--max_old_space_size=4096` when the install runs out of memory.
+          Unset by default.
+        type: string
+        required: false
+        default: ''
     secrets:
       npm_token:
         description: >-
@@ -115,6 +123,7 @@ jobs:
           IGNORE: ${{ inputs.ignore }}
           REVIEWERS: ${{ inputs.reviewers }}
           NPM_TOKEN: ${{ secrets.npm_token }}
+          NODE_OPTIONS: ${{ inputs.node_options }}
 
       - name: Revoke tokens
         if: always() && steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN != ''
