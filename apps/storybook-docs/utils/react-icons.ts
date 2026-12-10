@@ -89,6 +89,7 @@ import { HeartMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/HeartM
 import { HeartOutlineMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/HeartOutlineMediumIcon';
 import { HeartSmallIcon } from '@utilitywarehouse/hearth-react-icons/lib/HeartSmallIcon';
 import { HistoryMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/HistoryMediumIcon';
+import { HistorySmallIcon } from '@utilitywarehouse/hearth-react-icons/lib/HistorySmallIcon';
 import { HomeAndBoilerMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/HomeAndBoilerMediumIcon';
 import { HomeAndBoilerSmallIcon } from '@utilitywarehouse/hearth-react-icons/lib/HomeAndBoilerSmallIcon';
 import { HomeInsuranceMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/HomeInsuranceMediumIcon';
@@ -137,6 +138,7 @@ import { MobileSmallIcon } from '@utilitywarehouse/hearth-react-icons/lib/Mobile
 import { MoneyMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/MoneyMediumIcon';
 import { MoonLargeIcon } from '@utilitywarehouse/hearth-react-icons/lib/MoonLargeIcon';
 import { MoonMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/MoonMediumIcon';
+import { MoonSmallIcon } from '@utilitywarehouse/hearth-react-icons/lib/MoonSmallIcon';
 import { MoreMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/MoreMediumIcon';
 import { MoreSmallIcon } from '@utilitywarehouse/hearth-react-icons/lib/MoreSmallIcon';
 import { MotorInsuranceMediumIcon } from '@utilitywarehouse/hearth-react-icons/lib/MotorInsuranceMediumIcon';
@@ -308,6 +310,7 @@ export const reactIcons = [
   HeartOutlineMediumIcon,
   HeartSmallIcon,
   HistoryMediumIcon,
+  HistorySmallIcon,
   HomeAndBoilerMediumIcon,
   HomeAndBoilerSmallIcon,
   HomeInsuranceMediumIcon,
@@ -356,6 +359,7 @@ export const reactIcons = [
   MoneyMediumIcon,
   MoonLargeIcon,
   MoonMediumIcon,
+  MoonSmallIcon,
   MoreMediumIcon,
   MoreSmallIcon,
   MotorInsuranceMediumIcon,

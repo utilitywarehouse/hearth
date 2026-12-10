@@ -552,6 +552,12 @@
       "component": "HistoryMediumIcon"
     },
     {
+      "name": "HistorySmallIcon",
+      "size": "small",
+      "svg": "history-small-icon.svg",
+      "component": "HistorySmallIcon"
+    },
+    {
       "name": "HomeAndBoilerMediumIcon",
       "size": "medium",
       "svg": "home-and-boiler-medium-icon.svg",
@@ -838,6 +844,12 @@
       "size": "medium",
       "svg": "moon-medium-icon.svg",
       "component": "MoonMediumIcon"
+    },
+    {
+      "name": "MoonSmallIcon",
+      "size": "small",
+      "svg": "moon-small-icon.svg",
+      "component": "MoonSmallIcon"
     },
     {
       "name": "MoreMediumIcon",

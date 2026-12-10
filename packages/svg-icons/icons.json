@@ -140,6 +140,10 @@
     "name": "HeartSmallIcon"
   },
   {
+    "id": "2907:27",
+    "name": "HistorySmallIcon"
+  },
+  {
     "id": "2311:38",
     "name": "HomeAndBoilerSmallIcon"
   },
@@ -222,6 +226,10 @@
   {
     "id": "2192:103",
     "name": "MobileSmallIcon"
+  },
+  {
+    "id": "2907:19",
+    "name": "MoonSmallIcon"
   },
   {
     "id": "1:1238",
