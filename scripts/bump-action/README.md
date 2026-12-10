@@ -24,15 +24,19 @@ jobs:
       pull-requests: write
       id-token: write
     uses: utilitywarehouse/hearth/.github/workflows/bump-action.yml@main
+    secrets:
+      npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 ```
 
 The cron runs at 07:00 UTC on the 1st and 15th. `workflow_dispatch` lets you run it from the Actions tab when you need a release straight away.
 
 The caller references the action at `@main`, so fixes reach you without any change to this file (ADR 0005).
 
-## Token
+## Tokens
 
-The action takes no secret. It fetches a GitHub token from Vault at run time, using the `hearth_consumers` role (ADR 0007), and revokes it when the run ends. The caller job needs the `permissions` shown above. `id-token: write` lets the job request the OIDC token that Vault authenticates. Bump PRs show as authored by `sys-vault-plugin-secrets-github[bot]`.
+The GitHub token isn't passed in. The action fetches a GitHub token from Vault at run time, using the `hearth_consumers` role (ADR 0007), and revokes it when the run ends. The caller job needs the `permissions` shown above. `id-token: write` lets the job request the OIDC token that Vault authenticates. Bump PRs show as authored by `sys-vault-plugin-secrets-github[bot]`.
+
+The install needs an npm read token for your repo's private packages. Pass it as the `npm_token` secret (the `NPM_GLOBAL_READ_TOKEN` org secret); the action exposes it to the install as `NPM_TOKEN`. Caller-level `env` isn't forwarded into a reusable workflow, and GitHub rejects `env` on a job that calls one, so set nothing there.
 
 Don't swap in `GITHUB_TOKEN`. GitHub doesn't run `pull_request` or `push` workflows for its events, so the bump PR would show no CI or visual checks.
 
@@ -60,6 +64,8 @@ jobs:
       reviewers: |
         some-user
         utilitywarehouse/some-team
+    secrets:
+      npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 ```
 
 ## What gets bumped

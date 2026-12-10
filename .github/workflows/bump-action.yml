@@ -18,6 +18,8 @@ name: '⬆️ Hearth bump action'
 #         pull-requests: write
 #         id-token: write
 #       uses: utilitywarehouse/hearth/.github/workflows/bump-action.yml@main
+#       secrets:
+#         npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 
 on:
   workflow_call:
@@ -36,6 +38,12 @@ on:
         type: string
         required: false
         default: ''
+    secrets:
+      npm_token:
+        description: >-
+          Read token for the npm registry, exposed to the install as NPM_TOKEN
+          (e.g. for `.yarnrc.yml`). Pass the NPM_GLOBAL_READ_TOKEN org secret.
+        required: true
 
 permissions:
   contents: read
@@ -106,6 +114,7 @@ jobs:
           TOKEN: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
           IGNORE: ${{ inputs.ignore }}
           REVIEWERS: ${{ inputs.reviewers }}
+          NPM_TOKEN: ${{ secrets.npm_token }}
 
       - name: Revoke tokens
         if: always() && steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN != ''
