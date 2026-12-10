@@ -31,9 +31,27 @@ permissions:
 jobs:
   collect:
     name: Collect usage snapshot
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write # allow OIDC token req for vault auth
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # PRs created with the workflow's own token can't start other workflows,
+      # so a PR's first push would get no CI.
+      - name: Fetch Github Tokens
+        id: fetch-github-tokens
+        uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3.4.0
+        with:
+          url: ${{ vars.VAULT_URL }}
+          method: jwt
+          path: github-jwt
+          exportEnv: false
+          role: ${{ github.event.repository.name }}
+          secrets: |
+            /github/token/${{ github.event.repository.name }} token | GITHUB_REPO_TOKEN ;
+
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -68,7 +86,7 @@ jobs:
         id: pr
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.PAT }}
+          token: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
           branch: usage-analytics/weekly-snapshot
           title: 'chore(usage-analytics): weekly hearth usage snapshot'
           commit-message: 'chore(usage-analytics): weekly hearth usage snapshot'
@@ -105,3 +123,10 @@ jobs:
       - name: Warn if Slack post failed
         if: steps.notify.outcome == 'failure'
         run: echo "::warning title=Slack summary not posted::Post summary to Slack failed — see that step's log."
+
+      - name: Revoke tokens
+        if: always() && steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN != ''
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${GITHUB_REPO_TOKEN}" -X DELETE https://api.github.com/installation/token
+        env:
+          GITHUB_REPO_TOKEN: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
