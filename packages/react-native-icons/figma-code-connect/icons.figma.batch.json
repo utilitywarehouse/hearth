@@ -247,6 +247,13 @@
       "source": "../lib/HeartSmallIcon.tsx"
     },
     {
+      "url": "https://www.figma.com/design/x1DivEZ23UPZP7WXufHPjG/UW-Icons?node-id=2907:27&m=dev",
+      "id": "history-small-icon",
+      "name": "HistorySmallIcon",
+      "component": "HistorySmallIcon",
+      "source": "../lib/HistorySmallIcon.tsx"
+    },
+    {
       "url": "https://www.figma.com/design/x1DivEZ23UPZP7WXufHPjG/UW-Icons?node-id=2311:38&m=dev",
       "id": "home-and-boiler-small-icon",
       "name": "HomeAndBoilerSmallIcon",
@@ -392,6 +399,13 @@
       "name": "MobileSmallIcon",
       "component": "MobileSmallIcon",
       "source": "../lib/MobileSmallIcon.tsx"
+    },
+    {
+      "url": "https://www.figma.com/design/x1DivEZ23UPZP7WXufHPjG/UW-Icons?node-id=2907:19&m=dev",
+      "id": "moon-small-icon",
+      "name": "MoonSmallIcon",
+      "component": "MoonSmallIcon",
+      "source": "../lib/MoonSmallIcon.tsx"
     },
     {
       "url": "https://www.figma.com/design/x1DivEZ23UPZP7WXufHPjG/UW-Icons?node-id=1:1238&m=dev",
