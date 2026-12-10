@@ -1,5 +1,22 @@
 # @utilitywarehouse/hearth-svg-icons
 
+## 0.10.3
+
+### Patch Changes
+
+- [#1933](https://github.com/utilitywarehouse/hearth/pull/1933) [`39b36ba`](https://github.com/utilitywarehouse/hearth/commit/39b36ba78e768137adbc5d93aa167b8060ccbaa7) Thanks [@uw-design-systems-bot](https://github.com/uw-design-systems-bot)! - ## NEW ICONS
+  
+  - HistorySmallIcon
+  - MoonSmallIcon
+  
+  ## CHANGED ICONS
+  
+  No changed icons.
+  
+  ## REMOVED ICONS
+  
+  No removed icons.
+
 ## 0.10.2
 
 ### Patch Changes
