@@ -13,9 +13,13 @@ name: '⬆️ Hearth bump action'
 #     workflow_dispatch:
 #   jobs:
 #     bump:
+#       permissions:
+#         contents: read
+#         pull-requests: write
+#         id-token: write
 #       uses: utilitywarehouse/hearth/.github/workflows/bump-action.yml@main
 #       secrets:
-#         token: ${{ secrets.HEARTH_BUMP_TOKEN }}
+#         npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 
 on:
   workflow_call:
@@ -34,12 +38,19 @@ on:
         type: string
         required: false
         default: ''
-    secrets:
-      token:
+      node_options:
         description: >-
-          Machine-user PAT from the HEARTH_BUMP_TOKEN org secret, with contents
-          and pull-requests write on the consumer repo (ADR 0007). Not
-          GITHUB_TOKEN: PRs it opens run no CI.
+          Value for NODE_OPTIONS during the install, for example
+          `--max_old_space_size=4096` when the install runs out of memory.
+          Unset by default.
+        type: string
+        required: false
+        default: ''
+    secrets:
+      npm_token:
+        description: >-
+          Read token for the npm registry, exposed to the install as NPM_TOKEN
+          (e.g. for `.yarnrc.yml`). Pass the NPM_GLOBAL_READ_TOKEN org secret.
         required: true
 
 permissions:
@@ -48,6 +59,10 @@ permissions:
 jobs:
   bump:
     name: Bump Hearth packages
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write # allow OIDC token req for vault auth
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # One run at a time per repo: two would force-push the same branch.
@@ -55,6 +70,20 @@ jobs:
       group: hearth-bump
       cancel-in-progress: false
     steps:
+      # PRs created with the workflow's own token can't start other workflows,
+      # so the bump PR would get no CI.
+      - name: Fetch Github Tokens
+        id: fetch-github-tokens
+        uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3.4.0
+        with:
+          url: ${{ vars.VAULT_URL }}
+          method: jwt
+          path: github-jwt
+          exportEnv: false
+          role: hearth_consumers
+          secrets: |
+            /github/token/hearth_consumers token | GITHUB_REPO_TOKEN ;
+
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
@@ -68,7 +97,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: consumer
-          token: ${{ secrets.token }}
+          token: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
 
       - name: Check out the bump action script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -90,6 +119,15 @@ jobs:
         run: node hearth/scripts/bump-action/index.mjs
         env:
           REPO_DIR: consumer
-          TOKEN: ${{ secrets.token }}
+          TOKEN: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
           IGNORE: ${{ inputs.ignore }}
           REVIEWERS: ${{ inputs.reviewers }}
+          NPM_TOKEN: ${{ secrets.npm_token }}
+          NODE_OPTIONS: ${{ inputs.node_options }}
+
+      - name: Revoke tokens
+        if: always() && steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN != ''
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${GITHUB_REPO_TOKEN}" -X DELETE https://api.github.com/installation/token
+        env:
+          GITHUB_REPO_TOKEN: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}

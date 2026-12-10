@@ -6,7 +6,7 @@ The action is the reusable workflow [`.github/workflows/bump-action.yml`](../../
 
 ## Adopting it
 
-1. Ask Design Systems to add your repo to the access list of the `HEARTH_BUMP_TOKEN` organisation secret. Your repo can't read the secret until it is on that list.
+1. Ask Design Systems to add your repo to the `hearth_consumers` role and its permission sets in the `terraform` repo. The action can't fetch its token until your repo is on them.
 2. Add a caller workflow, for example `.github/workflows/hearth-bump.yml`:
 
 ```yaml
@@ -19,47 +19,55 @@ on:
 
 jobs:
   bump:
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
     uses: utilitywarehouse/hearth/.github/workflows/bump-action.yml@main
     secrets:
-      token: ${{ secrets.HEARTH_BUMP_TOKEN }}
+      npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 ```
 
 The cron runs at 07:00 UTC on the 1st and 15th. `workflow_dispatch` lets you run it from the Actions tab when you need a release straight away.
 
 The caller references the action at `@main`, so fixes reach you without any change to this file (ADR 0005).
 
-## Secret
+## Tokens
 
-| Secret  | Required | Description |
-| ------- | -------- | ----------- |
-| `token` | Yes      | Token the action uses to push the bump branch and open the bump PR. Pass the `HEARTH_BUMP_TOKEN` org secret. |
+The GitHub token isn't passed in. The action fetches a GitHub token from Vault at run time, using the `hearth_consumers` role (ADR 0007), and revokes it when the run ends. The caller job needs the `permissions` shown above. `id-token: write` lets the job request the OIDC token that Vault authenticates. Bump PRs show as authored by `sys-vault-plugin-secrets-github[bot]`.
 
-`HEARTH_BUMP_TOKEN` is a PAT for the existing machine user, limited to contents and pull requests write on consumer repos (ADR 0007). Bump PRs show as authored by the machine user.
+The install needs an npm read token for your repo's private packages. Pass it as the `npm_token` secret (the `NPM_GLOBAL_READ_TOKEN` org secret); the action exposes it to the install as `NPM_TOKEN`. Caller-level `env` isn't forwarded into a reusable workflow, and GitHub rejects `env` on a job that calls one, so set nothing there.
 
-Don't pass `GITHUB_TOKEN`. GitHub doesn't run `pull_request` or `push` workflows for its events, so the bump PR would show no CI or visual checks.
+Don't swap in `GITHUB_TOKEN`. GitHub doesn't run `pull_request` or `push` workflows for its events, so the bump PR would show no CI or visual checks.
 
 Code merged to `hearth` `main` runs in your repo with this token, so the token's scope is what limits a bad change.
 
 ## Inputs
 
-Both inputs take a comma- or newline-separated list.
+`ignore` and `reviewers` take a comma- or newline-separated list.
 
 | Input       | Default         | Description |
 | ----------- | --------------- | ----------- |
 | `ignore`    | `''` (none)     | Hearth packages to hold back. Short (`tokens`) or full (`@utilitywarehouse/hearth-tokens`) names. Held-back packages are left at their current version; the others are still bumped. |
 | `reviewers` | `''` (nobody)   | Users or `org/team` slugs to request on the bump PR, on top of CODEOWNERS. Teams must belong to the repo's organisation. |
+| `node_options` | `''` (unset) | Value for `NODE_OPTIONS` during the install, for example `--max_old_space_size=4096` when the install runs out of memory. A caller can't set `env` on a reusable workflow, so this is the way in. |
 
 ```yaml
 jobs:
   bump:
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
     uses: utilitywarehouse/hearth/.github/workflows/bump-action.yml@main
     with:
       ignore: tokens, svg-icons
       reviewers: |
         some-user
         utilitywarehouse/some-team
+      node_options: --max_old_space_size=4096
     secrets:
-      token: ${{ secrets.HEARTH_BUMP_TOKEN }}
+      npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 ```
 
 ## What gets bumped
