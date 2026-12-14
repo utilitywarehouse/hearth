@@ -38,6 +38,17 @@ The GitHub token isn't passed in. The action fetches a GitHub token from Vault a
 
 The install needs an npm read token for your repo's private packages. Pass it as the `npm_token` secret (the `NPM_GLOBAL_READ_TOKEN` org secret). For npm and pnpm the action writes a user-level `~/.npmrc` that authenticates `registry.npmjs.org` with it, so your repo needs no `.npmrc` for the bump (one you commit still takes precedence). Yarn Berry doesn't read `.npmrc`, so reference `NPM_TOKEN` from `.yarnrc.yml`; the action exposes the token to the install under that name. Caller-level `env` isn't forwarded into a reusable workflow, and GitHub rejects `env` on a job that calls one, so set nothing there.
 
+If the install needs more than `NPM_TOKEN`, for example a token that `.yarnrc.yml` reads for another registry scope, pass it in the optional `install_env` secret, one `NAME=value` per line (single-line values only). Each pair is masked and set in the install's environment:
+
+```yaml
+    secrets:
+      npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
+      install_env: |
+        MEAWALLET_NPM_TOKEN=${{ secrets.MEAWALLET_NPM_TOKEN }}
+```
+
+Without it the variable is unset, and a `${NAME:-}` default makes Yarn fetch that scope anonymously and fail with `YN0041`.
+
 Don't swap in `GITHUB_TOKEN`. GitHub doesn't run `pull_request` or `push` workflows for its events, so the bump PR would show no CI or visual checks.
 
 Code merged to `hearth` `main` runs in your repo with this token, so the token's scope is what limits a bad change.

@@ -53,6 +53,12 @@ on:
           automatically; it is also exposed to the install as NPM_TOKEN (e.g.
           for `.yarnrc.yml`). Pass the NPM_GLOBAL_READ_TOKEN org secret.
         required: true
+      install_env:
+        description: >-
+          Extra environment variables for the install, one `NAME=value` per
+          line, for tokens `.yarnrc.yml` or `.npmrc` read besides NPM_TOKEN
+          (e.g. a private registry for another scope). Single-line values only.
+        required: false
 
 permissions:
   contents: read
@@ -122,6 +128,21 @@ jobs:
       # no secret is written to disk and a repo's own .npmrc still wins.
       - name: Configure npm auth
         run: printf '%s\n' '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' >> ~/.npmrc
+
+      # Written to GITHUB_ENV, so the bump step's own env (NPM_TOKEN, TOKEN) wins on a clash.
+      - name: Export extra install env
+        run: |
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            # add-mask decodes %XX, so escape the value to mask exactly what is exported.
+            value=${line#*=}
+            value=${value//%/%25}
+            value=${value//$'\r'/%0D}
+            echo "::add-mask::${value}"
+            echo "$line" >> "$GITHUB_ENV"
+          done <<< "$INSTALL_ENV"
+        env:
+          INSTALL_ENV: ${{ secrets.install_env }}
 
       - name: Bump Hearth packages and open a bump PR
         run: node hearth/scripts/bump-action/index.mjs
