@@ -1,0 +1,22 @@
+{
+  "package": { "name": "@utilitywarehouse/hearth-react", "version": "0.5.2" },
+  "from": "0.5.2",
+  "to": "0.7.0",
+  "counts": { "breaking": 1, "feature": 1, "enhancement": 0, "fix": 1, "other": 1 },
+  "versions": [
+    {
+      "version": "0.7.0",
+      "entries": [
+        { "type": "breaking", "text": "💔 [BREAKING CHANGE] `Button`: `size` prop removed" },
+        { "type": "feature", "text": "🌟 [FEATURE] `Tooltip` component" }
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "entries": [
+        { "type": "fix", "text": "🐛 [FIX] `Modal` focus returns to the trigger" },
+        { "type": "other", "text": "Updated dependencies" }
+      ]
+    }
+  ]
+}

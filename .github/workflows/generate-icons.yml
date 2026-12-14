@@ -27,18 +27,36 @@ permissions:
 jobs:
   generate:
     name: Generate icons packages
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write # allow OIDC token req for vault auth
     runs-on: ubuntu-latest
     steps:
+      # PRs created with the workflow's own token can't start other workflows,
+      # so a PR's first push would get no CI.
+      - name: Fetch Github Tokens
+        id: fetch-github-tokens
+        uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3.4.0
+        with:
+          url: ${{ vars.VAULT_URL }}
+          method: jwt
+          path: github-jwt
+          exportEnv: false
+          role: ${{ github.event.repository.name }}
+          secrets: |
+            /github/token/${{ github.event.repository.name }} token | GITHUB_REPO_TOKEN ;
+
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 11.8.0
+          version: 11.11.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.x'
           registry-url: 'https://registry.npmjs.org'
@@ -86,12 +104,19 @@ jobs:
           rm updated-icons.md
 
       - name: Open pull request
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.PAT }}
+          token: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
           branch: ${{ inputs.branchName }}
           title: 'Generate updated icons packages'
           commit-message: 'Generate updated icons packages'
           delete-branch: true
           base: main
           body: ${{ steps.vars.outputs.pr_body }}
+
+      - name: Revoke tokens
+        if: always() && steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN != ''
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${GITHUB_REPO_TOKEN}" -X DELETE https://api.github.com/installation/token
+        env:
+          GITHUB_REPO_TOKEN: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}

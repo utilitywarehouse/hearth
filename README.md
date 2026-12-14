@@ -141,6 +141,12 @@ pnpm generate:tokens:react
 You can then import any necessary CSS files in your CSS, and the root `build`
 command will include it in the global `styles.css` output.
 
+## Keeping consumer repos current
+
+Consumer repos can add the Hearth bump action to get a regular PR that moves
+their Hearth dependencies to latest. See the
+[bump action README](./scripts/bump-action/README.md) to adopt it.
+
 ## AI Skills
 
 Internal AI skills are available in `.agents/skills`, this is symlinked to both

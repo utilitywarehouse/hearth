@@ -1,0 +1,14 @@
+{
+  "name": "consumer",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "dependencies": {
+    "@utilitywarehouse/hearth-react": "^0.5.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@utilitywarehouse/hearth-tokens": "^0.3.1"
+  }
+}

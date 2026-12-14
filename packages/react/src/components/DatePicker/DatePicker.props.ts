@@ -73,6 +73,7 @@ export type DatePickerProps = Omit<
   Omit<FormFieldProps, 'hideLabel' | 'onChange'> &
   RefAttributes<HTMLButtonElement> &
   MarginProps & {
+    ['data-testid']?: string;
     /**
      * Not supported — DatePicker only supports selecting a single date.
      */

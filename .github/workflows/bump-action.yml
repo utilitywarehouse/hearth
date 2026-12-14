@@ -1,0 +1,133 @@
+name: '⬆️ Hearth bump action'
+
+# Reusable workflow run by consumer repos' caller workflows (ADRs 0003-0005, 0007).
+# Adoption guide: scripts/bump-action/README.md.
+# Bumps every @utilitywarehouse/hearth-* dependency to latest, updates the
+# lockfile and opens a bump PR. The script comes from hearth@main, so fixes
+# reach every consumer without a change to its caller workflow.
+#
+# Caller workflow:
+#   on:
+#     schedule:
+#       - cron: '0 7 1,15 * *'
+#     workflow_dispatch:
+#   jobs:
+#     bump:
+#       permissions:
+#         contents: read
+#         pull-requests: write
+#         id-token: write
+#       uses: utilitywarehouse/hearth/.github/workflows/bump-action.yml@main
+#       secrets:
+#         npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
+
+on:
+  workflow_call:
+    inputs:
+      ignore:
+        description: >-
+          Hearth packages to hold back, comma- or newline-separated. Short
+          (`tokens`) or full (`@utilitywarehouse/hearth-tokens`) names.
+        type: string
+        required: false
+        default: ''
+      reviewers:
+        description: >-
+          Users or `org/team` slugs to request on the bump PR, comma- or
+          newline-separated, on top of CODEOWNERS. Nobody by default.
+        type: string
+        required: false
+        default: ''
+      node_options:
+        description: >-
+          Value for NODE_OPTIONS during the install, for example
+          `--max_old_space_size=4096` when the install runs out of memory.
+          Unset by default.
+        type: string
+        required: false
+        default: ''
+    secrets:
+      npm_token:
+        description: >-
+          Read token for the npm registry, exposed to the install as NPM_TOKEN
+          (e.g. for `.yarnrc.yml`). Pass the NPM_GLOBAL_READ_TOKEN org secret.
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    name: Bump Hearth packages
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write # allow OIDC token req for vault auth
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One run at a time per repo: two would force-push the same branch.
+    concurrency:
+      group: hearth-bump
+      cancel-in-progress: false
+    steps:
+      # PRs created with the workflow's own token can't start other workflows,
+      # so the bump PR would get no CI.
+      - name: Fetch Github Tokens
+        id: fetch-github-tokens
+        uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3.4.0
+        with:
+          url: ${{ vars.VAULT_URL }}
+          method: jwt
+          path: github-jwt
+          exportEnv: false
+          role: self_${{ github.event.repository.name }}
+          secrets: |
+            /github/token/self_${{ github.event.repository.name }} token | GITHUB_REPO_TOKEN ;
+
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # Checked out with the token so the script's push uses it. Always the
+      # default branch, so a manual run from a feature branch doesn't carry
+      # that branch's commits into the bump PR.
+      - name: Check out the consumer repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: consumer
+          token: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
+
+      - name: Check out the bump action script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: utilitywarehouse/hearth
+          ref: main
+          path: hearth
+          sparse-checkout: scripts/bump-action
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+
+      # Provides yarn and pnpm at the versions in the consumer's packageManager field.
+      - run: corepack enable
+
+      - name: Bump Hearth packages and open a bump PR
+        run: node hearth/scripts/bump-action/index.mjs
+        env:
+          REPO_DIR: consumer
+          TOKEN: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}
+          IGNORE: ${{ inputs.ignore }}
+          REVIEWERS: ${{ inputs.reviewers }}
+          NPM_TOKEN: ${{ secrets.npm_token }}
+          NODE_OPTIONS: ${{ inputs.node_options }}
+
+      - name: Revoke tokens
+        if: always() && steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN != ''
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${GITHUB_REPO_TOKEN}" -X DELETE https://api.github.com/installation/token
+        env:
+          GITHUB_REPO_TOKEN: ${{ steps.fetch-github-tokens.outputs.GITHUB_REPO_TOKEN }}

@@ -1,0 +1,37 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+  .:
+    dependencies:
+      '@utilitywarehouse/hearth-react':
+        specifier: ^0.5.0
+        version: 0.5.2(react@19.0.0)
+    devDependencies:
+      '@utilitywarehouse/hearth-tokens':
+        specifier: ^0.3.1
+        version: 0.3.4
+
+  packages/app:
+    dependencies:
+      '@utilitywarehouse/hearth-react-native':
+        specifier: 0.9.2
+        version: 0.9.2
+
+packages:
+  '@utilitywarehouse/hearth-react-native@0.9.2':
+    resolution: { integrity: sha512-x }
+
+  '@utilitywarehouse/hearth-react@0.5.2':
+    resolution: { integrity: sha512-x }
+
+  '@utilitywarehouse/hearth-tokens@0.3.4':
+    resolution: { integrity: sha512-x }
+
+snapshots:
+  '@utilitywarehouse/hearth-react@0.5.2(react@19.0.0)':
+    dependencies:
+      react: 19.0.0

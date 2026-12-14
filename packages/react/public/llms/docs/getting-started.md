@@ -1,6 +1,6 @@
 # Hearth React
 
-Current version: v0.37.3
+Current version: v0.37.4
 
 ## Install Hearth
 

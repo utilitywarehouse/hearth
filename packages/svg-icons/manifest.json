@@ -176,6 +176,11 @@
       "hash": "ec39fcd11f7f1f930d9dc308495c8c14052f5b4c039a205ba146b7a3cf7780fc"
     },
     {
+      "name": "HistorySmallIcon",
+      "path": "history-small-icon.svg",
+      "hash": "f6b33b9604c93d3334d7fbd5876133f96ea18b5c38bd6450d7d08d2a3daa724f"
+    },
+    {
       "name": "HomeAndBoilerSmallIcon",
       "path": "home-and-boiler-small-icon.svg",
       "hash": "08f26a1aca1161e714c84a4ba2a43e93484e1644f3d5b4a3aaab4654d1ac57d6"
@@ -279,6 +284,11 @@
       "name": "MobileSmallIcon",
       "path": "mobile-small-icon.svg",
       "hash": "a02a91f79132a8441b23f9eeda32fc1d2580646b937536be2e5f2768ceedb58d"
+    },
+    {
+      "name": "MoonSmallIcon",
+      "path": "moon-small-icon.svg",
+      "hash": "7d10d931b84ac5e7c88166df71a3fe231b7c83aff2afad063e78cfa4df023c47"
     },
     {
       "name": "MoreSmallIcon",

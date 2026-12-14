@@ -30,6 +30,20 @@ updates:
           - '*'
     ignore:
       - dependency-name: 'next'
+      - dependency-name: 'style-dictionary'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: 'npm'
+    directory: '/'
+    registries:
+      - npm-uw
+    schedule:
+      interval: 'monthly'
+    cooldown:
+      default-days: 4
+    ignore:
+      - dependency-name: 'style-dictionary'
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: 'docker'
     directory: '/apps/server-storybook-docs'

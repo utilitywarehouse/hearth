@@ -35,6 +35,7 @@ import FullscreenSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/fullscre
 import GasSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/gas-small-icon.svg';
 import HeadsetOffSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/headset-off-small-icon.svg';
 import HeartSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/heart-small-icon.svg';
+import HistorySmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/history-small-icon.svg';
 import HomeAndBoilerSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/home-and-boiler-small-icon.svg';
 import HomeInsuranceSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/home-insurance-small-icon.svg';
 import IncomeProtectSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/income-protect-small-icon.svg';
@@ -56,6 +57,7 @@ import MicrophoneOffSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/micro
 import MicrophoneOnSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/microphone-on-small-icon.svg';
 import MinusSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/minus-small-icon.svg';
 import MobileSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/mobile-small-icon.svg';
+import MoonSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/moon-small-icon.svg';
 import MoreSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/more-small-icon.svg';
 import MotorInsuranceSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/motor-insurance-small-icon.svg';
 import OpenSmallIcon from '@utilitywarehouse/hearth-svg-icons/lib/open-small-icon.svg';
@@ -254,6 +256,7 @@ export const svgIcons = [
   GasSmallIcon,
   HeadsetOffSmallIcon,
   HeartSmallIcon,
+  HistorySmallIcon,
   HomeAndBoilerSmallIcon,
   HomeInsuranceSmallIcon,
   IncomeProtectSmallIcon,
@@ -275,6 +278,7 @@ export const svgIcons = [
   MicrophoneOnSmallIcon,
   MinusSmallIcon,
   MobileSmallIcon,
+  MoonSmallIcon,
   MoreSmallIcon,
   MotorInsuranceSmallIcon,
   OpenSmallIcon,
