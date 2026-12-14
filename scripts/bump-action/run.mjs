@@ -156,9 +156,11 @@ export const run = async ({ repoDir, inputs, io }) => {
   const title =
     `Bump ${plural(bumped.size, 'Hearth package')}` + (breaking ? ' (breaking changes)' : '');
   const targets = Object.fromEntries([...bumped.keys()].map(name => [name, latest[name]]));
-  let body = prBody(changes);
-  if (!install.ok) body += `\n\n## Install failed\n\n\`\`\`\n${install.output}\n\`\`\``;
-  body += '\n\n' + writeTargets(targets);
+  const tail =
+    (install.ok ? '' : `\n\n## Install failed\n\n\`\`\`\n${install.output}\n\`\`\``) +
+    '\n\n' +
+    writeTargets(targets);
+  const body = prBody(changes, MAX_BODY - tail.length) + tail;
 
   // The PR is complete by now, so a failed request (say, a non-collaborator)
   // only warns.
@@ -213,6 +215,9 @@ export const run = async ({ repoDir, inputs, io }) => {
 const TARGETS = /<!-- hearth-bump-targets (.*?) -->/;
 const writeTargets = targets => `<!-- hearth-bump-targets ${JSON.stringify(targets)} -->`;
 const readTargets = body => JSON.parse(TARGETS.exec(body ?? '')?.[1] ?? '{}');
+
+// GitHub rejects a PR body over 65,536 characters.
+const MAX_BODY = 65_536;
 
 /** The fixed branch that identifies a consumer repo's bump PR. */
 export const BRANCH = 'hearth-bump';
