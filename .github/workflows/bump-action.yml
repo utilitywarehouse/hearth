@@ -49,8 +49,9 @@ on:
     secrets:
       npm_token:
         description: >-
-          Read token for the npm registry, exposed to the install as NPM_TOKEN
-          (e.g. for `.yarnrc.yml`). Pass the NPM_GLOBAL_READ_TOKEN org secret.
+          Read token for the npm registry. npm and pnpm authenticate with it
+          automatically; it is also exposed to the install as NPM_TOKEN (e.g.
+          for `.yarnrc.yml`). Pass the NPM_GLOBAL_READ_TOKEN org secret.
         required: true
 
 permissions:
@@ -114,6 +115,13 @@ jobs:
 
       # Provides yarn and pnpm at the versions in the consumer's packageManager field.
       - run: corepack enable
+
+      # npm and pnpm don't read NPM_TOKEN on their own; without auth the install
+      # 404s on private @utilitywarehouse/* packages. The user-level file holds
+      # only the `${NPM_TOKEN}` reference (expanded from the install's env), so
+      # no secret is written to disk and a repo's own .npmrc still wins.
+      - name: Configure npm auth
+        run: printf '%s\n' '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' >> ~/.npmrc
 
       - name: Bump Hearth packages and open a bump PR
         run: node hearth/scripts/bump-action/index.mjs
