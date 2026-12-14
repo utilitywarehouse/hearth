@@ -126,7 +126,11 @@ jobs:
         run: |
           while IFS= read -r line; do
             [ -z "$line" ] && continue
-            echo "::add-mask::${line#*=}"
+            # add-mask decodes %XX, so escape the value to mask exactly what is exported.
+            value=${line#*=}
+            value=${value//%/%25}
+            value=${value//$'\r'/%0D}
+            echo "::add-mask::${value}"
             echo "$line" >> "$GITHUB_ENV"
           done <<< "$INSTALL_ENV"
         env:
