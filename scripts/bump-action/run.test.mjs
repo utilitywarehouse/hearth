@@ -287,6 +287,28 @@ describe('run', () => {
     assert.ok(body.indexOf('| Package |') < body.indexOf('<details>'));
   });
 
+  it('keeps the PR body under the GitHub limit, dropping the oldest versions first', async () => {
+    const io = fakeIo();
+    const react = CHANGES['@utilitywarehouse/hearth-react'];
+    const long = {
+      ...react,
+      versions: Array.from({ length: 2000 }, (_, i) => ({
+        version: `0.${2000 - i}.0`,
+        entries: [{ type: 'fix', text: `entry ${'x'.repeat(100)}` }],
+      })),
+    };
+    const changes = io.changes;
+    io.changes = async args => (args.name === long.package.name ? long : changes(args));
+    const { body } = await openPr(await fixtureRepo(), io);
+
+    assert.ok(body.length <= 65_536, `${body.length}`);
+    assert.match(body, /### 0\.2000\.0/);
+    assert.doesNotMatch(body, /### 0\.1\.0/);
+    assert.match(body, /older versions omitted/);
+    assert.ok(body.includes('/packages/react/CHANGELOG.md#'), body.slice(-600));
+    assert.match(body, /<!-- hearth-bump-targets /);
+  });
+
   it('opens the bump PR as a draft with the error output when install fails', async () => {
     const repoDir = await fixtureRepo();
     const io = fakeIo();
