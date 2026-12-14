@@ -4,7 +4,7 @@ status: accepted
 
 # Bump PRs fetch a short-lived GitHub token from Vault
 
-Supersedes ADR 0006. Bump PRs still can't use `GITHUB_TOKEN`, because its events don't trigger the consumer repo's CI (see ADR 0006 for why the `workflow_dispatch` workaround was rejected). ADR 0006 chose a GitHub App token passed in by the caller workflow, but a caller can't do that: a job that calls a reusable workflow has no steps of its own to mint the token, and GitHub drops masked values passed between jobs. This ADR first chose a machine-user PAT stored as an organisation secret and passed in as the action's `token` secret. It now replaces that with a token the action fetches itself: the `bump` job authenticates to Vault with its OIDC token, reads a GitHub token from the shared `hearth_consumers` role, and revokes it at the end of the run. Callers pass no GitHub token. They grant the job `id-token: write` (plus `contents: read` and `pull-requests: write`), and still pass the `npm_token` secret the install needs for private packages.
+Supersedes ADR 0006. Bump PRs still can't use `GITHUB_TOKEN`, because its events don't trigger the consumer repo's CI (see ADR 0006 for why the `workflow_dispatch` workaround was rejected). ADR 0006 chose a GitHub App token passed in by the caller workflow, but a caller can't do that: a job that calls a reusable workflow has no steps of its own to mint the token, and GitHub drops masked values passed between jobs. This ADR first chose a machine-user PAT stored as an organisation secret and passed in as the action's `token` secret. It now replaces that with a token the action fetches itself: the `bump` job authenticates to Vault with its OIDC token, reads a GitHub token from a per-repo `self_<repo-name>` role, and revokes it at the end of the run. Callers pass no GitHub token. They grant the job `id-token: write` (plus `contents: read` and `pull-requests: write`), and still pass the `npm_token` secret the install needs for private packages.
 
 The file name still says "machine-user-pat-org-secret" so existing links keep working.
 
@@ -16,7 +16,7 @@ The file name still says "machine-user-pat-org-secret" so existing links keep wo
 ## Consequences
 
 - The token is short-lived and revoked when the run ends, so there is nothing to rotate in consumer repos.
-- The repos that can adopt the bump action are those added to the `hearth_consumers` role and its permission sets in the `terraform` repo.
+- The repos that can adopt the bump action are those listed in `self_token_repos` in the `terraform` repo (`github/sys-vault-workflow-access/repo_list.tf`), which gives each a `self_<repo-name>` role and permission sets. Adopting the action in a new repo means adding its name to that list. Each repo's token is scoped to that repo alone.
 - Callers must set `permissions` with `id-token: write`, or the Vault login fails.
 - Bump PRs show as authored by `sys-vault-plugin-secrets-github[bot]`, not a machine user.
 - Combined with ADR 0005, new code on `hearth` `main` runs with this token in every consumer repo, so the token's scope is what bounds a bad change.

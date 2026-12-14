@@ -6,7 +6,7 @@ The action is the reusable workflow [`.github/workflows/bump-action.yml`](../../
 
 ## Adopting it
 
-1. Ask Design Systems to add your repo to the `hearth_consumers` role and its permission sets in the `terraform` repo. The action can't fetch its token until your repo is on them.
+1. Ask Design Systems to add your repo's name to `self_token_repos` in the `terraform` repo ([`repo_list.tf`](https://github.com/utilitywarehouse/terraform/blob/master/github/sys-vault-workflow-access/repo_list.tf)). That gives your repo the `self_<your-repo-name>` role and its permission sets. The action can't fetch its token until your repo is on the list.
 2. Add a caller workflow, for example `.github/workflows/hearth-bump.yml`:
 
 ```yaml
@@ -34,7 +34,7 @@ The caller references the action at `@main`, so fixes reach you without any chan
 
 ## Tokens
 
-The GitHub token isn't passed in. The action fetches a GitHub token from Vault at run time, using the `hearth_consumers` role (ADR 0007), and revokes it when the run ends. The caller job needs the `permissions` shown above. `id-token: write` lets the job request the OIDC token that Vault authenticates. Bump PRs show as authored by `sys-vault-plugin-secrets-github[bot]`.
+The GitHub token isn't passed in. The action fetches a GitHub token from Vault at run time, using your repo's own `self_<repo-name>` role (ADR 0007), and revokes it when the run ends. The caller job needs the `permissions` shown above. `id-token: write` lets the job request the OIDC token that Vault authenticates. Bump PRs show as authored by `sys-vault-plugin-secrets-github[bot]`.
 
 The install needs an npm read token for your repo's private packages. Pass it as the `npm_token` secret (the `NPM_GLOBAL_READ_TOKEN` org secret); the action exposes it to the install as `NPM_TOKEN`. Caller-level `env` isn't forwarded into a reusable workflow, and GitHub rejects `env` on a job that calls one, so set nothing there.
 

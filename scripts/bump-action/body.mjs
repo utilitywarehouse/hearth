@@ -28,23 +28,45 @@ export const summaryTable = changes =>
     ),
   ].join('\n');
 
-/** One collapsed block per package with its changelog for the gap, newest version first. */
-export const changelogDetails = changes =>
+/**
+ * One collapsed block per package with its changelog for the gap, newest version
+ * first. Each package gets an equal share of `budget` characters; older versions
+ * that don't fit are left out, so a long gap can't overflow the PR body.
+ */
+// Links the first omitted (newest) version's heading in the package changelog,
+// on the Hearth repo since the PR is opened elsewhere. GitHub's anchor drops dots.
+const omittedNote = (n, name, version) =>
+  `_${plural(n, 'older version')} omitted to fit the GitHub PR body limit. See the [full changelog](${DOCS}/${name.replace('@utilitywarehouse/hearth-', '')}/CHANGELOG.md#${version.replaceAll('.', '')})._`;
+
+export const changelogDetails = (changes, budget = Infinity) =>
   changes
-    .map(c =>
-      [
+    .map(c => {
+      const share = budget / changes.length;
+      const versions = c.versions.map(v =>
+        [`### ${v.version}`, '', ...v.entries.map(e => `- ${e.text}`), ''].join('\n')
+      );
+      const open = [
         '<details>',
         `<summary><code>${c.package.name}</code> ${c.from} → ${c.to}</summary>`,
         '',
-        ...c.versions.flatMap(v => [
-          `### ${v.version}`,
-          '',
-          ...v.entries.map(e => `- ${e.text}`),
-          '',
-        ]),
+      ];
+      let used = open.join('\n').length + omittedNote(999, c.package.name, '0.0.0').length;
+      const kept = [];
+      for (const v of versions) {
+        used += v.length + 1;
+        if (used > share) break;
+        kept.push(v);
+      }
+      const omitted = versions.length - kept.length;
+      return [
+        ...open,
+        ...kept,
+        ...(omitted
+          ? [omittedNote(omitted, c.package.name, c.versions[kept.length].version), '']
+          : []),
         '</details>',
-      ].join('\n')
-    )
+      ].join('\n');
+    })
     .join('\n\n');
 
 const DOCS = 'https://github.com/utilitywarehouse/hearth/blob/main/packages';
@@ -90,7 +112,8 @@ export const breakingChanges = changes => {
   ].join('\n');
 };
 
-export const prBody = changes =>
-  [summaryTable(changes), breakingChanges(changes), changelogDetails(changes)]
-    .filter(Boolean)
-    .join('\n\n');
+/** GitHub rejects a PR body over 65,536 characters; `limit` leaves room for what the caller appends. */
+export const prBody = (changes, limit = Infinity) => {
+  const head = [summaryTable(changes), breakingChanges(changes)].filter(Boolean).join('\n\n');
+  return [head, changelogDetails(changes, limit - head.length - 2)].join('\n\n');
+};
