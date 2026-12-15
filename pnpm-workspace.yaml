@@ -5,6 +5,7 @@ overrides:
   react: 19.2.3
   react-dom: 19.2.3
   zod-validation-error: ^4.0.2
+  proxy-addr: ^2.0.8
 peerDependencyRules:
   allowedVersions:
     eslint-plugin-react>eslint: '10'
