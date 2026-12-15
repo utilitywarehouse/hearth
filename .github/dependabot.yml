@@ -9,6 +9,7 @@ updates:
   # ignore security updates for docs etc.
   - package-ecosystem: 'npm'
     directory: '/apps'
+    open-pull-requests-limit: 0
     schedule:
       interval: 'monthly'
     ignore:
