@@ -1,5 +1,11 @@
 # @utilitywarehouse/hearth-react-native
 
+## 0.38.12
+
+### Patch Changes
+
+- [#1953](https://github.com/utilitywarehouse/hearth/pull/1953) [`0ec74e3`](https://github.com/utilitywarehouse/hearth/commit/0ec74e3f7877bd180a53b544605430ad99981399) Thanks [@jordmccord](https://github.com/jordmccord)! - 📦 [DEPS]: Remove the `nanoid` dependency
+
 ## 0.38.11
 
 ### Patch Changes
