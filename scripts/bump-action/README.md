@@ -36,7 +36,18 @@ The caller references the action at `@main`, so fixes reach you without any chan
 
 The GitHub token isn't passed in. The action fetches a GitHub token from Vault at run time, using your repo's own `self_<repo-name>` role (ADR 0007), and revokes it when the run ends. The caller job needs the `permissions` shown above. `id-token: write` lets the job request the OIDC token that Vault authenticates. Bump PRs show as authored by `sys-vault-plugin-secrets-github[bot]`.
 
-The install needs an npm read token for your repo's private packages. Pass it as the `npm_token` secret (the `NPM_GLOBAL_READ_TOKEN` org secret); the action exposes it to the install as `NPM_TOKEN`. Caller-level `env` isn't forwarded into a reusable workflow, and GitHub rejects `env` on a job that calls one, so set nothing there.
+The install needs an npm read token for your repo's private packages. Pass it as the `npm_token` secret (the `NPM_GLOBAL_READ_TOKEN` org secret). For npm and pnpm the action writes a user-level `~/.npmrc` that authenticates `registry.npmjs.org` with it, so your repo needs no `.npmrc` for the bump (one you commit still takes precedence). Yarn Berry doesn't read `.npmrc`, so reference `NPM_TOKEN` from `.yarnrc.yml`; the action exposes the token to the install under that name. Caller-level `env` isn't forwarded into a reusable workflow, and GitHub rejects `env` on a job that calls one, so set nothing there.
+
+If the install needs more than `NPM_TOKEN`, for example a token that `.yarnrc.yml` reads for another registry scope, pass it in the optional `install_env` secret, one `NAME=value` per line (single-line values only). Each pair is masked and set in the install's environment:
+
+```yaml
+    secrets:
+      npm_token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
+      install_env: |
+        MEAWALLET_NPM_TOKEN=${{ secrets.MEAWALLET_NPM_TOKEN }}
+```
+
+Without it the variable is unset, and a `${NAME:-}` default makes Yarn fetch that scope anonymously and fail with `YN0041`.
 
 Don't swap in `GITHUB_TOKEN`. GitHub doesn't run `pull_request` or `push` workflows for its events, so the bump PR would show no CI or visual checks.
 

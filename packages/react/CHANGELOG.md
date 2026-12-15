@@ -1,5 +1,19 @@
 # @utilitywarehouse/hearth-react
 
+## 0.37.5
+
+### Patch Changes
+
+- [#1945](https://github.com/utilitywarehouse/hearth/pull/1945) [`9c30221`](https://github.com/utilitywarehouse/hearth/commit/9c302218df7da29cf56cc2263fe47d81b3ed06de) Thanks [@robphoenix](https://github.com/robphoenix)! - 📦 [DEPS]: `@utilitywarehouse/hearth-react-icons` peer dependency accepts `>=0.8.7`
+  
+  Previously the peer range was `^0.9.2`, which for `0.x` versions excludes newer
+  icons releases such as `0.10.x` and caused peer dependency warnings or conflicts.
+  
+  **Developer changes**:
+  
+  No action required. Apps using `@utilitywarehouse/hearth-react-icons` `0.8.7` or
+  later can upgrade the icons package without being blocked by `hearth-react`.
+
 ## 0.37.4
 
 ### Patch Changes
