@@ -6,14 +6,6 @@ registries:
     token: ${{ secrets.NPM_GLOBAL_READ_TOKEN }}
 
 updates:
-  # ignore security updates for docs etc.
-  - package-ecosystem: 'npm'
-    directory: '/apps'
-    schedule:
-      interval: 'monthly'
-    ignore:
-      - dependency-name: '*'
-
   - package-ecosystem: 'npm'
     directory: '/packages'
     registries:
