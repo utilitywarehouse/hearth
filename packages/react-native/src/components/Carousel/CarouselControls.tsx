@@ -1,5 +1,4 @@
-import { nanoid } from 'nanoid/non-secure';
-import { FC, useContext, useEffect, useMemo } from 'react';
+import { FC, useContext, useEffect } from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { View } from 'react-native';
 import {
@@ -43,12 +42,6 @@ export const CarouselControls: FC<CarouselControlsProps> = ({
     }
   }, [context]);
 
-  const keys = useMemo(() => {
-    return Array(numItems)
-      .fill(null)
-      .map(() => nanoid());
-  }, [numItems]);
-
   const handlePrev = () => {
     if (activeIndex > 0) {
       setActiveIndex(activeIndex - 1);
@@ -90,11 +83,11 @@ export const CarouselControls: FC<CarouselControlsProps> = ({
         />
       )}
       <View style={styles.dotsContainer}>
-        {keys.map((_, index) => (
+        {Array.from({ length: numItems }, (_, index) => (
           <CarouselControlItem
             active={index === activeIndex}
             index={index}
-            key={keys[index]}
+            key={index}
             style={itemStyle}
             activeStyle={activeItemStyle}
             onPress={() => handleItemPress(index)}
