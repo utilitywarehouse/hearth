@@ -18,7 +18,7 @@ type NavModalBaseProps = ModalCommonBaseProps & {
    * @default 'default' */
   background?: 'default' | 'brand' | 'primary';
   /** Called when the back button is pressed. The back button is only shown when this is provided. */
-  onGoBack?: () => void;
+  onPressBackButton?: () => void;
   /** Additional props passed to the back button. */
   backButtonProps?: Omit<UnstyledIconButtonProps, 'children'>;
   /** Wraps the content area in a `ScrollView`; set to `false` for custom layouts that should not scroll.

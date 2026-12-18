@@ -27,7 +27,7 @@ const meta = {
       control: 'boolean',
       description: 'Whether to show the close button.',
     },
-    onGoBack: {
+    onPressBackButton: {
       control: false,
       description: 'Called when the back button is pressed. The back button only shows when set.',
     },
@@ -107,13 +107,13 @@ export const Playground: Story = {
 
 export const WithBackButton: Story = {
   args: {
-    onGoBack: () => null,
+    onPressBackButton: () => null,
   },
   render: (args: StoryObj<typeof meta.args>) => (
     <View style={Platform.OS === 'web' ? { width: 400, height: 720 } : { flex: 1 }}>
       <NavModal {...args}>
         <Box gap="200">
-          <BodyText>The back button appears when `onGoBack` is passed.</BodyText>
+          <BodyText>The back button appears when `onPressBackButton` is passed.</BodyText>
         </Box>
       </NavModal>
     </View>

@@ -49,7 +49,7 @@ const NavModal = ({
   primaryButtonProps,
   secondaryButtonProps,
   closeButtonProps,
-  onGoBack,
+  onPressBackButton,
   backButtonProps,
   stickyFooter = true,
   background = 'default',
@@ -211,10 +211,10 @@ const NavModal = ({
           screenReaderFocusable
         >
           <View style={styles.header}>
-            {onGoBack ? (
+            {onPressBackButton ? (
               <UnstyledIconButton
                 icon={ChevronLeftMediumIcon}
-                onPress={onGoBack}
+                onPress={onPressBackButton}
                 accessibilityLabel="Go back"
                 inverted={isBrandBackground}
                 {...backButtonProps}

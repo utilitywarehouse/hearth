@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
 | `onPressPrimaryButton`   | `() => void`                                                                                                     | Called when the primary action button is pressed.                                                                                                                                                | -              |
 | `onPressSecondaryButton` | `() => void`                                                                                                     | Called when the secondary action button is pressed.                                                                                                                                              | -              |
 | `onPressCloseButton`     | `() => void`                                                                                                     | Called when the close button is pressed.                                                                                                                                                         | -              |
-| `onGoBack`               | `() => void`                                                                                                     | Called when the back button is pressed. The back button is only rendered when this is provided.                                                                                                  | -              |
+| `onPressBackButton`      | `() => void`                                                                                                     | Called when the back button is pressed. The back button is only rendered when this is provided.                                                                                                  | -              |
 | `backButtonProps`        | `Omit<UnstyledIconButtonProps, 'children'>`                                                                      | Extra props forwarded to the back button.                                                                                                                                                        | -              |
 | `primaryButtonProps`     | `Omit<ButtonWithoutChildrenProps, 'children'>`                                                                   | Extra props forwarded to the primary button.                                                                                                                                                     | -              |
 | `secondaryButtonProps`   | `Omit<ButtonWithoutChildrenProps, 'children'>`                                                                   | Extra props forwarded to the secondary button.                                                                                                                                                   | -              |
@@ -171,6 +171,31 @@ When `footer` is provided, the primary and secondary button props are not availa
 | ios | android |
 | --- | ------- |
 |     |         |
+
+### Back Button
+
+No back button is shown by default. Pass `onPressBackButton` to render one on the left of the header; the handler runs when it is pressed. Use `backButtonProps` to customise it, for example the `accessibilityLabel`.
+
+```tsx
+// Example usage
+<View style={Platform.OS === 'web' ? { width: 400, height: 720 } : { flex: 1 }}>
+  <NavModal {...args}>
+    <Box gap="200">
+      <BodyText>The back button appears when `onPressBackButton` is passed.</BodyText>
+    </Box>
+  </NavModal>
+</View>
+```
+
+```tsx
+// Example usage
+<NavModal
+  heading="Step 2"
+  description="Go back to the previous step."
+  onPressBackButton={() => navigation.goBack()}
+  onPressCloseButton={() => navigation.getParent()?.goBack()}
+/>
+```
 
 ### Brand Background
 
