@@ -5,6 +5,7 @@ import {
   ModalCommonBaseProps,
   ModalCustomFooterProps,
 } from '../Modal/Modal.shared.types';
+import { UnstyledIconButtonProps } from '../UnstyledIconButton';
 
 export interface NavModalRef {
   triggerCloseAnimation?: () => void;
@@ -16,6 +17,10 @@ type NavModalBaseProps = ModalCommonBaseProps & {
   /** Switches between the default surface background, the brand background, and the primary background treatment.
    * @default 'default' */
   background?: 'default' | 'brand' | 'primary';
+  /** Called when the back button is pressed. The back button is only shown when this is provided. */
+  onGoBack?: () => void;
+  /** Additional props passed to the back button. */
+  backButtonProps?: Omit<UnstyledIconButtonProps, 'children'>;
   /** Wraps the content area in a `ScrollView`; set to `false` for custom layouts that should not scroll.
    * @default true */
   scrollable?: boolean;

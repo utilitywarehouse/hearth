@@ -1,4 +1,7 @@
-import { CloseMediumIcon } from '@utilitywarehouse/hearth-react-native-icons';
+import {
+  ChevronLeftMediumIcon,
+  CloseMediumIcon,
+} from '@utilitywarehouse/hearth-react-native-icons';
 import { useCallback, useEffect, useImperativeHandle, useMemo } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import Animated, {
@@ -46,6 +49,8 @@ const NavModal = ({
   primaryButtonProps,
   secondaryButtonProps,
   closeButtonProps,
+  onGoBack,
+  backButtonProps,
   stickyFooter = true,
   background = 'default',
   scrollable = true,
@@ -206,6 +211,15 @@ const NavModal = ({
           screenReaderFocusable
         >
           <View style={styles.header}>
+            {onGoBack ? (
+              <UnstyledIconButton
+                icon={ChevronLeftMediumIcon}
+                onPress={onGoBack}
+                accessibilityLabel="Go back"
+                inverted={isBrandBackground}
+                {...backButtonProps}
+              />
+            ) : null}
             <View style={styles.headerTextContent}>
               {heading && !image ? (
                 <Heading size="lg" accessible inverted={isBrandBackground}>
