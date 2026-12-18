@@ -37,3 +37,22 @@ export const Open: Story = {
     </NavModal>
   ),
 };
+
+/** The back button renders on the left of the header when `onPressBackButton` is set. */
+export const WithBackButton: Story = {
+  render: () => (
+    <NavModal
+      presentation="fullScreenModal"
+      heading="Nav modal heading"
+      description="A short description of the modal."
+      primaryButtonText="Primary"
+      onPressPrimaryButton={noop}
+      secondaryButtonText="Cancel"
+      onPressSecondaryButton={noop}
+      onPressCloseButton={noop}
+      onPressBackButton={noop}
+    >
+      <BodyText>Some fixed modal content.</BodyText>
+    </NavModal>
+  ),
+};

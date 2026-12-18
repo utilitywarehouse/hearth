@@ -27,6 +27,10 @@ const meta = {
       control: 'boolean',
       description: 'Whether to show the close button.',
     },
+    onPressBackButton: {
+      control: false,
+      description: 'Called when the back button is pressed. The back button only shows when set.',
+    },
     primaryButtonText: {
       control: 'text',
       description: 'Text for the primary button.',
@@ -95,6 +99,21 @@ export const Playground: Story = {
         <Box gap="200">
           <BodyText>This is a navigation modal with content.</BodyText>
           <BodyText>Use it for React Navigation modal screens instead of bottom sheets.</BodyText>
+        </Box>
+      </NavModal>
+    </View>
+  ),
+};
+
+export const WithBackButton: Story = {
+  args: {
+    onPressBackButton: () => null,
+  },
+  render: (args: StoryObj<typeof meta.args>) => (
+    <View style={Platform.OS === 'web' ? { width: 400, height: 720 } : { flex: 1 }}>
+      <NavModal {...args}>
+        <Box gap="200">
+          <BodyText>The back button appears when `onPressBackButton` is passed.</BodyText>
         </Box>
       </NavModal>
     </View>
