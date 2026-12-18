@@ -177,6 +177,21 @@ When `footer` is provided, the primary and secondary button props are not availa
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | <video src={modaliOSVideo} width={300} height="auto" controls loop autoPlay /> | <video src={modalAndroidVideo} width={300} height="auto" controls loop autoPlay /> |
 
+### Back Button
+
+No back button is shown by default. Pass `onGoBack` to render one on the left of the header; the handler runs when it is pressed. Use `backButtonProps` to customise it, for example the `accessibilityLabel`.
+
+<Canvas of={Stories.WithBackButton} />
+
+```tsx
+<NavModal
+  heading="Step 2"
+  description="Go back to the previous step."
+  onGoBack={() => navigation.goBack()}
+  onPressCloseButton={() => navigation.getParent()?.goBack()}
+/>
+```
+
 ### Brand Background
 
 <Canvas of={Stories.BrandBackground} />
