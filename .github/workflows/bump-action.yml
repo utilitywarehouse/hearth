@@ -80,9 +80,9 @@ jobs:
           method: jwt
           path: github-jwt
           exportEnv: false
-          role: hearth_consumers
+          role: self_${{ github.event.repository.name }}
           secrets: |
-            /github/token/hearth_consumers token | GITHUB_REPO_TOKEN ;
+            /github/token/self_${{ github.event.repository.name }} token | GITHUB_REPO_TOKEN ;
 
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
